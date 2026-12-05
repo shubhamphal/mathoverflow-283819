@@ -1,0 +1,914 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{array}
+\usepackage{microtype}
+\usepackage[hidelinks,hypertexnames=false,bookmarks=false]{hyperref}
+
+\urlstyle{same}
+\raggedbottom
+\allowdisplaybreaks
+
+\newcommand{\leandecl}[1]{\texttt{\frenchspacing #1}}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\title[Expansion Rates in Conservative and Reversible Cellular Automata]{Expansion Rates of Finite Configurations in Conservative and Reversible Cellular Automata}
+
+\author{Shubham Milind Phal}
+\author{Gemini (Google DeepMind)}
+
+\subjclass[2020]{Primary 37B15, 68Q80; Secondary 37B10, 68Q15, 03D15}
+\keywords{Conservative cellular automata, reversible cellular automata, number-conserving cellular automata, expansion rates, exponential space, reversible space complexity, Liouville numbers}
+
+\begin{document}
+
+\begin{abstract}
+We resolve a question of Joseph Van Name (MathOverflow question 283819, October 2017) on the asymptotic width-expansion rates of finite-weight configurations in one-dimensional weight-conservative and reversible weight-conservative cellular automata. Let $A$ be a finite discrete alphabet containing a quiescent symbol $0$, let $w : A \to \mathbb{N}$ satisfy $w(0) = 0$ and $w(a) > 0$ for all $a \neq 0$, and let $\varphi : A^{\mathbb{Z}} \to A^{\mathbb{Z}}$ be a cellular automaton preserving the total weight $\Sigma(x) = \sum_{n \in \mathbb{Z}} w(x_n)$. For a finite-weight configuration $x$, let $G(\varphi, x)(n)$ be the spatial width of $\varphi^n(x)$, write $f \simeq g$ when $f(n) \le r g(r n)$ and $g(n) \le s f(s n)$ for all $n \in \mathbb{N}$ and some integers $r, s \ge 1$, and put $f_r(n) = \lfloor 1 + n^r \rfloor$. We prove that for every $r \in [0, 1]$, the function $f_r$ is realizable as $f_r \simeq G(\varphi, x)$ by a conservative cellular automaton if and only if $r$ is computable in deterministic exponential space $\mathrm{DSPACE}(O(2^m))$ (meaning that on input $m \in \mathbb{N}$ a deterministic Turing machine computes an integer $q$ with $|q - r \cdot 2^m| \le 1$ using $O(2^m)$ tape cells), and that the exact same class of exponents is realized by reversible conservative cellular automata, by strictly number-conserving ($w(a) = 1$ for $a \neq 0$) reversible cellular automata, and by radius-$1$ reversible conservative cellular automata. In particular, the set of realizable exponents in $[0, 1]$ strictly contains all real algebraic numbers in $[0, 1]$ (including $1/\sqrt{2}$) as well as explicit transcendental Liouville numbers such as $r_L = \sum_{k=1}^{\infty} 4^{-k!}$, refuting equality with $\mathbb{Q} \cap [0, 1]$ in both the conservative and reversible conservative settings, yet is strictly smaller than the set of all computable reals in $[0, 1]$. For general expansion functions at fixed total weight $M$, we prove a sharp dichotomy between eventual periodicity and running-maximum growth $\Omega(n^{1/(M-1)})$, ruling out all polylogarithmic rates $\lfloor 1 + (\log(n + 2))^{\alpha} \rfloor$ ($\alpha > 0$), classify weight-$2$ orbits as either eventually periodic or quasi-linear (so weight-$2$ exponents in $[0, \infty)$ are precisely $\{0, 1\}$), show that the threshold exponent $1/(M - 1)$ is attained for every $M \ge 2$ at exact total weight $M$ by a strictly number-conserving reversible cellular automaton (and also at radius $1$), and realize the non-power-law sublinear rate $\lfloor 1 + (n + 2)/\log(n + 2) \rfloor$ at exact total weight $5$. Every definition, lemma, and theorem is formalized and mechanically verified in Lean 4 with Mathlib in \leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean}.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+
+\subsection{Problem statement and historical context}
+
+On October 19, 2017, Joseph Van Name posed MathOverflow question 283819, titled \emph{``At what rates can creatures in a conservative cellular automata expand?''}~\cite{vanname2017}. Let $A$ be a finite set containing a distinguished quiescent element $0$ and equipped with the discrete topology, and give the bi-infinite configuration space $A^{\mathbb{Z}}$ the product topology. A one-dimensional \emph{cellular automaton} is a continuous map $\varphi : A^{\mathbb{Z}} \to A^{\mathbb{Z}}$ commuting with the right shift $\tau : A^{\mathbb{Z}} \to A^{\mathbb{Z}}$ defined by $\tau(x)_n = x_{n-1}$; it is \emph{reversible} if $\varphi$ is bijective~\cite{hedlund1969,kari2005,toffoli1990}. An admissible \emph{weight function} on $(A, 0)$ is a map $w : A \to \mathbb{N}$ such that $w(0) = 0$ and $w(a) > 0$ for every $a \in A \setminus \{0\}$. The \emph{total weight} of $x \in A^{\mathbb{Z}}$ is
+
+\begin{equation}
+\Sigma(x) = \sum_{n \in \mathbb{Z}} w(x_n) \in \mathbb{N} \cup \{\infty\},
+\end{equation}
+
+and $\varphi$ is \emph{conservative} (with respect to $w$) if $\Sigma(\varphi(x)) = \Sigma(x)$ for every $x \in A^{\mathbb{Z}}$. The strictly number-conserving specialization $w(a) = 1$ for all $a \neq 0$ and general additive conserved quantities were studied systematically by Boccara, Nasser, and Roger~\cite{boccara1991}, Hattori and Takesue~\cite{hattori1991}, Boccara and Fuks~\cite{boccara1998}, and in the reversible gate-set framework by Boykett, Kari, and Salo~\cite{boykett2017}.
+
+Because every nonzero symbol carries weight at least $1$, any configuration $x$ with $\Sigma(x) < \infty$ has finite support $\mathrm{supp}(x) = \{n \in \mathbb{Z} : x_n \neq 0\}$ of cardinality at most $\Sigma(x)$ (such a finite-weight configuration is called a \emph{creature} in~\cite{vanname2017}). Its \emph{spatial width} is defined by
+
+\begin{equation}
+W(x) = \sup \bigl\{ \max(m - n, 0) : m, n \in \mathbb{Z},\ x_m \neq 0,\ x_n \neq 0 \bigr\}
+\in \mathbb{N},
+\end{equation}
+
+with the convention $\sup \emptyset = 0$, so that $W(x) = 0$ whenever $|\mathrm{supp}(x)| \le 1$ and $W(x) = \max \mathrm{supp}(x) - \min \mathrm{supp}(x)$ whenever $|\mathrm{supp}(x)| \ge 2$. The \emph{width-expansion function} of the orbit $(\varphi^n(x))_{n \ge 0}$ is
+
+\begin{equation}
+G(\varphi, x)(n) = W(\varphi^n(x)) \qquad (n \in \mathbb{N}).
+\end{equation}
+
+To compare growth functions up to linear rescaling of both time and space, define the coarse equivalence relation $\simeq$ on functions $f, g : \mathbb{N} \to \mathbb{N}$ by declaring $f \simeq g$ when there exist integers $r, s \ge 1$ such that
+
+\begin{equation}
+f(n) \le r \, g(r n) \quad \text{and} \quad g(n) \le s \, f(s n) \qquad
+\text{for all } n \in \mathbb{N}.
+\end{equation}
+
+For each $r \in \mathbb{R}$, define the power-law test function
+
+\begin{equation}
+f_r(n) = \lfloor 1 + n^r \rfloor \qquad (n \in \mathbb{N}),
+\end{equation}
+
+where in $\mathbb{R}$ one has $0^0 = 1$ (so $f_0(n) = 2$ for all $n$), $0^r = 0$ for $r > 0$ (so $f_r(0) = 1$), and $0^r = 0$ for $r < 0$ (so $f_r(0) = 1$ and $f_r(n) = 1$ for all $n \ge 1$, whence $f_r \simeq f_0$). A function $f : \mathbb{N} \to \mathbb{N}$ is called a \emph{realizable expansion rate} if $f \simeq G(\varphi, x)$ for some finite discrete pointed alphabet $(A, 0)$, admissible weight $w$, conservative cellular automaton $\varphi : A^{\mathbb{Z}} \to A^{\mathbb{Z}}$, and configuration $x$ with $\Sigma(x) < \infty$; a real number $r$ is a \emph{realizable expansion exponent} if $f_r$ is a realizable expansion rate.
+
+In~\cite{vanname2017}, Joseph Van Name observed that for $r \in \{0, 1/3, 1/2, 1\}$ the function $f_r$ is realizable (and likely for every rational $r \in [0, 1]$), whereas $f_r$ is not realizable for $r > 1$, and asked:
+
+\begin{enumerate}
+\item Can the functions $G(\varphi, x)$ for conservative cellular automata $\varphi$ (and for reversible conservative cellular automata $\varphi$) be characterized in a straightforward manner, at least up to $\simeq$, including non-power-law rates and sharp constraints at small total weight.
+\item Is the set of $r \in [0, 1]$ for which $f_r \simeq G(\varphi, x)$ for some conservative cellular automaton $\varphi$ equal to $\mathbb{Q} \cap [0, 1]$, and does the same hold when $\varphi$ is also required to be reversible.
+\end{enumerate}
+
+Three comments were recorded on~\cite{vanname2017}, none resolving either question. First, MTyson (October 19, 2017) sketched a bouncing-signal idea in a configuration of fixed total weight $M$ aimed at expansion proportional to $n^{1/(M-1)}$ (suggesting all $n^{p/q}$ with $p < q$ by modifying how far the outer wall advances) and noted that the sketch was not yet conservative or reversible. Second, Joseph Van Name (October 19, 2017) pointed out that a conservative odometer mechanism already produces the exponents $1/k$ cleanly and expressed confidence that rational exponents in $[0, 1]$ should be attainable. Third, Ville Salo (March 16, 2021) noted the absence of logarithmic expansion rates by configuration counting at fixed weight, recalled a reversible conservative binary-counter glider construction for $n / \log n$, suggested that polynomial-time-computable slopes in $[0, 1]$ might be realizable by simulating Turing machines via shifting tracks of particles, and raised the further question of the exact complexity threshold for realizable exponents $r \in [0, 1]$.
+
+\subsection{Summary of main results}
+
+We answer the rationality question of~\cite{vanname2017} in the negative for both conservative and reversible conservative cellular automata, determine the exact complexity class of realizable power-law exponents across four natural conservation and reversibility regimes, and establish sharp quantitative obstructions and realizations for general expansion functions.
+
+To state the complexity characterization precisely, we fix a standard deterministic single-tape Turing machine model $M$ over one-way infinite tape $\mathbb{N}$ with start state $0$, halting state $1$ (absorbing under the transition step), tape symbols $0$ (blank), $1$ (bit $0$), $2$ (bit $1$), $3$ (left endmarker at cell $0$), and $s$ auxiliary work symbols. On input $n \in \mathbb{N}$, the initial tape holds $3$ at cell $0$, the least-significant-bit-first binary digits of $n$ (in $\{1, 2\}$) on cells $1, \ldots, \ell$ where $\ell = \min \{k : n < 2^k\}$, and $0$ on all cells $k > \ell$; on halting within head bound $S$, the output is decoded in least-significant-bit-first binary from the maximal prefix of $\{1, 2\}$-symbols in cells $1, \ldots, S$. We say that $M$ \emph{computes} $\mathrm{out} \in \mathbb{N}$ on input $n$ \emph{in space} $S$ if there exists $T \in \mathbb{N}$ such that after $T$ steps $M$ is in state $1$, its head stays in $\{0, \ldots, S\}$ for all $0 \le t \le T$, and its decoded output is $\mathrm{out}$.
+
+\begin{definition}[EXPSPACE and computable reals]
+A real number $r \in \mathbb{R}$ is an \emph{EXPSPACE real} (\leandecl{Is\allowbreak{}Exp\allowbreak{}Space\allowbreak{}Real r}) if there exist a deterministic Turing machine $M$ and a constant $c \in \mathbb{N}$ such that for every $m \in \mathbb{N}$ there exists $q \in \mathbb{N}$ computed by $M$ on input $m$ in space $c \cdot 2^m$ with $|q - r \cdot 2^m| \le 1$. (Because $m$ has binary input length $\Theta(\log m)$, a space bound $c \cdot 2^m$ is singly exponential in the numeric precision parameter $m$; note that by replacing $c$ with $c + 1$ this agrees with $\mathrm{DSPACE}(O(2^m))$ for unary input $1^m$.) A real number $r$ is \emph{computable} (\leandecl{Is\allowbreak{}Computable\allowbreak{}Real r}) if there exists a deterministic Turing machine $M$ such that for every $m \in \mathbb{N}$ there exist $S, q \in \mathbb{N}$ with $q$ computed by $M$ on input $m$ in space $S$ and $|q - r \cdot 2^m| \le 1$.
+
+\end{definition}
+
+Write $\mathcal{E}_{\mathrm{cons}}$, $\mathcal{E}_{\mathrm{rev}}$, $\mathcal{E}_{\mathrm{unit}}$, and $\mathcal{E}_{\mathrm{rad1}}$ for the sets of exponents $r \in [0, 1]$ such that $f_r \simeq G(\varphi, x)$ for a finite-weight configuration $x$ in, respectively: (i) a weight-conservative cellular automaton; (ii) a reversible weight-conservative cellular automaton; (iii) a strictly number-conserving ($w(a) = 1$ for $a \neq 0$) reversible cellular automaton; and (iv) a radius-$1$ reversible weight-conservative cellular automaton. Write $\mathcal{R}_{\mathrm{EXPSPACE}} = \{r \in [0, 1] : \text{$r$ is an EXPSPACE real}\}$.
+
+\begin{theorem}[Exact EXPSPACE characterization and four-regime collapse]
+One has the exact equalities
+
+\begin{equation}
+\mathcal{E}_{\mathrm{cons}} = \mathcal{E}_{\mathrm{rev}} = \mathcal{E}_{\mathrm{unit}}
+= \mathcal{E}_{\mathrm{rad1}} = \mathcal{R}_{\mathrm{EXPSPACE}}.
+\end{equation}
+
+\end{theorem}
+
+\emph{Moreover, no exponent $r > 1$ is realizable, while every $r < 0$ satisfies $f_r \simeq f_0$ and is realizable in all four regimes; thus the four realizability predicates coincide on all of $\mathbb{R}$.}
+
+\begin{theorem}[Algebraic, transcendental, and hierarchy consequences; disproof of rationality]
+The common exponent set $\mathcal{E} = \mathcal{R}_{\mathrm{EXPSPACE}} \subseteq [0, 1]$ obeys the strict chain of inclusions
+
+\begin{equation}
+\mathbb{Q} \cap [0, 1] \subsetneq \mathbb{R}_{\mathrm{alg}} \cap [0, 1] \subsetneq \mathcal{E}
+\subsetneq \mathbb{R}_{\mathrm{comp}} \cap [0, 1],
+\end{equation}
+
+\end{theorem}
+
+\emph{where $\mathbb{R}_{\mathrm{alg}}$ denotes the real numbers algebraic over $\mathbb{Q}$ and $\mathbb{R}_{\mathrm{comp}}$ denotes the computable reals. Explicitly:}
+
+\begin{enumerate}
+\item \emph{Every $q \in \mathbb{Q} \cap [0, 1]$ and every $r \in \mathbb{R}_{\mathrm{alg}} \cap [0, 1]$ lies in $\mathcal{E}_{\mathrm{unit}} \cap \mathcal{E}_{\mathrm{rad1}}$; in particular, $1/\sqrt{2} \in (\mathcal{E}_{\mathrm{unit}} \cap \mathcal{E}_{\mathrm{rad1}}) \setminus \mathbb{Q}$.}
+\item \emph{The transcendental Liouville number}
+\end{enumerate}
+
+\begin{equation}
+r_L = \sum_{k=1}^{\infty} 4^{-k!} = 0.3127441406250035527136788005009293556213\ldots
+\end{equation}
+
+\emph{lies in $\mathcal{E}_{\mathrm{unit}} \cap \mathcal{E}_{\mathrm{rad1}} \cap (0, 1)$ and is transcendental over $\mathbb{Q}$.} 3. \emph{There exists a computable real $r_{\mathrm{diag}} \in (0, 1)$ (in fact $r_{\mathrm{diag}} \in (0, 2/15]$) with $r_{\mathrm{diag}} \notin \mathcal{E}_{\mathrm{cons}}$.} 4. \emph{Consequently, $\mathcal{E}_{\mathrm{cons}} \neq \mathbb{Q} \cap [0, 1]$ and $\mathcal{E}_{\mathrm{rev}} \neq \mathbb{Q} \cap [0, 1]$, answering the rationality questions of~\cite{vanname2017} in the negative.}
+
+Note that $\mathcal{R}_{\mathrm{EXPSPACE}}$ is strictly larger than the polynomial-time-computable and $\mathrm{PSPACE}$-computable reals in $[0, 1]$. The exact $\mathrm{DSPACE}(O(2^m))$ coincidence in Theorem 1.2 rests on a sharp duality between doubly exponential observation horizons and singly exponential unary register capacities:
+
+\begin{itemize}
+\item \textbf{Necessity (Section 5).} Given $f_r \simeq G(\varphi, x)$ with $r \in (0, 1)$ and $\Sigma(x) = M$, at horizon $N_m = 2^{m^2}$ the relation $f_r \simeq G(\varphi, x)$ yields $r = (\log_2 G(\varphi, x)(N_m)) / m^2 + O(1/m^2)$, which only gives $r$ to additive error $O(1/m^2)$, \emph{not} $2^{-m}$. To recover $r$ to additive error $2^{-m}$ (i.e., to compute $\lfloor r \cdot 2^m \rfloor$ up to $\pm 1$), one must evaluate $\log_2 G(\varphi, x)(N_m)$ at the \emph{doubly exponential} time horizon $N_m = 2^{K \cdot 2^m}$ (so that $(\log_2 N_m)^{-1} = (K \cdot 2^m)^{-1} \ll 2^{-m}$). At time $t \le 2^{K \cdot 2^m}$, the at most $M$ nonzero sites of $\varphi^t(x)$ have relative coordinates bounded by $O(2^{K \cdot 2^m})$, so a sparse representation of $\varphi^t(x)$ and the step counter $t$ occupies $O(M K \cdot 2^m) = O(2^m)$ tape cells. Thus $r \in \mathrm{DSPACE}(O(2^m))$.
+\item \textbf{Sufficiency (Section 6).} Conversely, suppose $r \in (0, 1)$ lies in $\mathrm{DSPACE}(O(2^m))$. At stage $j \ge j_0$, the creature has width $W_j = 2^{q j}$ and seeks to linger at width $\Theta(2^{q j})$ for $\Theta(2^{q b_j})$ steps with $b_j = \lfloor j / r \rfloor + O(1)$, so that $W_j \asymp T_j^r$. Computing $b_j$ to $O(1)$ error requires approximating $r$ to $m = \lceil \log_2 j \rceil + O(1)$ bits, which by assumption runs in deterministic space $O(2^m) = O(j)$. By the Lange--McKenzie--Tapp theorem~\cite{lange2000}, this $O(j)$-space computation is simulated \emph{reversibly} in space $c \cdot j$, and a tape of $c \cdot j$ cells packs into two $\beta$-bit-per-symbol stacks of numerical value at most $2^{\beta(c j + 2)} \le 2^{q j} = W_j$, fitting \emph{directly} inside unary spatial registers of width $W_j$. After computing $b_j$, the creature executes an exact reversible delay of $\Theta(2^{q b_j})$ steps using $p$ base-$W_j$ odometer registers (where $p = \lceil 1/r \rceil + 2$ depends only on $r$), then reversibly uncomputes $b_j$ by running the Lange--McKenzie--Tapp machine backward, increments $j$ to $j + 1$, and doubles $W_j$ a total of $q$ times to reach $W_{j+1} = 2^{q(j+1)}$.
+\end{itemize}
+
+This double-exponential time versus single-exponential width-register duality explains why $\mathrm{DSPACE}(O(2^m))$ is the exact threshold: the sparse state of a weight-$M$ configuration at time $2^{\Theta(2^m)}$ has bit-length $\Theta(2^m)$, matching to within a constant factor the number of tape cells packable into unary inter-particle distances at that same time horizon.
+
+For general (not necessarily power-law) expansion functions and fixed weight budgets $M$, we prove the following sharp structural theorems.
+
+\begin{theorem}[Fixed-weight growth dichotomy, sharp threshold, and non-power-law realization]
+\leavevmode
+\begin{enumerate}
+\item \emph{Linear upper bound and small weight.} Every finite-weight orbit of a conservative cellular automaton satisfies $G(\varphi, x)(n) \le C(n + 1)$ for a constant $C \in \mathbb{N}$; if $\Sigma(x) \le 1$, then $G(\varphi, x)(n) = 0$ for all $n \in \mathbb{N}$.
+\item \emph{Universal weight-$M$ dichotomy.} If $\Sigma(x) = M \in \mathbb{N}$, then either $n \mapsto G(\varphi, x)(n)$ is eventually periodic, or else $M \ge 2$ and there exist $c > 0$ and $N_0 \in \mathbb{N}$ such that $\max_{0 \le k \le n} G(\varphi, x)(k) \ge c \, n^{1/(M-1)}$ for all $n \ge N_0$. Consequently, if a monotone function $f : \mathbb{N} \to \mathbb{N}$ with $f(n) \ge 1$ is realizable at weight $M$, then either $f \simeq f_0$ or $M \ge 2$ and $c_1 n^{1/(M-1)} \le f(n) \le c_2 n$ for all $n \ge 1$ and some $c_1, c_2 > 0$.
+\item \emph{No polylogarithmic expansion.} For every $\alpha > 0$, the function $n \mapsto \lfloor 1 + (\log(n + 2))^{\alpha} \rfloor$ is not realizable by any conservative cellular automaton at any finite weight.
+\item \emph{Sharp weight-$M$ exponent threshold.} For every $M \ge 2$, every positive exponent $r > 0$ realizable at weight $M$ satisfies $1/(M - 1) \le r \le 1$, and the minimum exponent $r = 1/(M - 1)$ is realized at exact total weight $M$ by a strictly number-conserving reversible cellular automaton, as well as by a radius-$1$ reversible conservative cellular automaton.
+\item \emph{Complete weight-$2$ classification.} If $\Sigma(x) = 2$, then either $G(\varphi, x)$ is eventually periodic, or $G(\varphi, x)(n) = \Theta(n)$ (and $f_1 \simeq G(\varphi, x)$ whenever $W(x) \ge 1$). In particular, for $r \ge 0$, $f_r$ is realizable at total weight $2$ if and only if $r \in \{0, 1\}$.
+\item \emph{Sublinear non-power-law realization.} The function $g_{\mathrm{ll}}(n) = \lfloor 1 + (n + 2)/\log(n + 2) \rfloor$ satisfies $f_r \not\simeq g_{\mathrm{ll}}$ for every $r \in \mathbb{R}$, yet is realized both at exact total weight $5$ by a strictly number-conserving reversible cellular automaton and by a radius-$1$ reversible conservative cellular automaton.
+\end{enumerate}
+
+\end{theorem}
+
+Table 1 summarizes the sharp weight-$M$ positive-exponent regimes established in Theorem 1.4.
+
+\begin{table}[htbp]
+\centering
+\caption{Sharp total-weight regimes for positive expansion exponents (Theorem~1.4).}
+{\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lllll@{}}
+\hline
+Weight $M$ & Orbit behavior & Min positive $r$ & Forbidden gap in $(0, 1)$ & Realizable at $M$ \\
+\hline
+$0$ & $G(n) = 0$ & none & $(0, 1)$ & none ($f_0 \not\simeq 0$) \\
+$1$ & $G(n) = 0$ & none & $(0, 1)$ & none ($f_0 \not\simeq 0$) \\
+$2$ & periodic or $\Theta(n)$ & $1$ & $(0, 1)$ & $\{0, 1\}$ \\
+$3$ & periodic or $\Omega(n^{1/2})$ & $1/2$ & $(0, 1/2)$ & $r = 1/2$ (unit-wt rev.) \\
+$4$ & periodic or $\Omega(n^{1/3})$ & $1/3$ & $(0, 1/3)$ & $r = 1/3$ (unit-wt rev.) \\
+$5$ & periodic or $\Omega(n^{1/4})$ & $1/4$ & $(0, 1/4)$ & $r = 1/4$ and $g_{\mathrm{ll}}$ \\
+$M \ge 3$ & periodic or $\Omega(n^{1/(M-1)})$ & $1/(M - 1)$ & $(0, 1/(M - 1))$ & $r = 1/(M - 1)$ \\
+\hline
+\end{tabular}}
+\end{table}
+
+\subsection{Attribution of classical ingredients and architecture of the paper}
+
+Our proof is completely self-contained (formalized from first principles in Lean 4 on top of Mathlib without external axioms), and weaves together several classical principles that we credit explicitly:
+
+\begin{itemize}
+\item The topological characterization of cellular automata by finite local rules (Theorem 2.1) and the invertibility theorem that every bijective cellular automaton has a cellular automaton inverse (Theorem 2.2) are due to Curtis, Hedlund, and Lyndon~\cite{hedlund1969} (see also~\cite{kari2005,toffoli1990}).
+\item The translation-quotient pigeonhole obstruction giving the $\Omega(n^{1/(M-1)})$ lower bound for non-periodic weight-$M$ orbits (Theorem 2.4) formalizes the finite-particle configuration counting principle for number-conserving cellular automata~\cite{boccara1998,boccara1991,hattori1991} (and the remark of Ville Salo on~\cite{vanname2017}).
+\item The reversible simulation of deterministic space-$S$ Turing computations in reversible space $S$ without history garbage (Theorem 3.2) follows the cycle-free configuration-tree Euler-tour method of Lange, McKenzie, and Tapp~\cite{lange2000}, combined with clean uncomputation in the sense of Bennett~\cite{bennett1973} and Morita~\cite{morita2017}.
+\item The existence of a computable real outside $\mathrm{DSPACE}(O(2^m))$ (Theorem 5.5) adapts the deterministic space-hierarchy diagonalization of Hartmanis and Stearns~\cite{hartmanis1965}; transcendence of $r_L = \sum_{k \ge 1} 4^{-k!}$ uses Liouville's theorem from Mathlib.
+\item The reversible track-machine model, paired-swap unit-weight supercell embedding, radius-$1$ anchored block-partition embedding (Section 4), compositional reversible register transducer with bounded-window reversible execution of the Lange--McKenzie--Tapp Euler tour, and exact zero-division base-$W_j$ stage-delay machine (Section 6) are new constructions tailored to give simultaneous unit-weight and radius-$1$ reversible conservative realizations for every $r \in \mathcal{R}_{\mathrm{EXPSPACE}}$.
+\end{itemize}
+
+Section 2 develops the foundational dynamics of conservative cellular automata and proves all lower-bound and classification parts of Theorem 1.4. Section 3 establishes our self-contained formalization of the Lange--McKenzie--Tapp reversible-space simulation. Section 4 introduces reversible track machines and control machines, proves their unit-weight and radius-$1$ reversible conservative embeddings, and establishes the sharp $1/(M - 1)$ threshold and $n/\log n$ realizations. Section 5 proves EXPSPACE necessity and all closure and separation properties of $\mathcal{R}_{\mathrm{EXPSPACE}}$. Section 6 constructs the stage-by-stage reversible conservative realization of every $r \in \mathcal{R}_{\mathrm{EXPSPACE}}$ and completes Theorems 1.2 and 1.3. Section 7 documents the Lean 4 formalization and verification audit.
+
+\section{Conservative Dynamics, Growth Dichotomy, and the Weight-2 Classification}
+
+\subsection{Local rules, reversibility, and the linear light-cone bound}
+
+Let $A$ be a finite discrete space and write $\tau^k(x)_n = x_{n-k}$ for $k \in \mathbb{Z}$. A map $\varphi : A^{\mathbb{Z}} \to A^{\mathbb{Z}}$ \emph{has radius} $R \in \mathbb{N}$ (\leandecl{Has\allowbreak{}Radius R phi}) if there exists a local rule $F : A^{\{0, \ldots, 2R\}} \to A$ such that
+
+\begin{equation}
+\varphi(x)_n = F\bigl(x_{n-R}, x_{n-R+1}, \ldots, x_{n+R}\bigr) \qquad
+\text{for all } x \in A^{\mathbb{Z}},\ n \in \mathbb{Z}.
+\end{equation}
+
+\begin{theorem}[Curtis--Hedlund--Lyndon~\cite{hedlund1969}]
+A map $\varphi : A^{\mathbb{Z}} \to A^{\mathbb{Z}}$ on a finite discrete alphabet $A$ is a cellular automaton if and only if it has radius $R$ for some $R \in \mathbb{N}$.
+
+\end{theorem}
+
+\begin{proof}
+If $\varphi$ satisfies (9), then for each $n \in \mathbb{Z}$ the coordinate map $x \mapsto \varphi(x)_n$ factors through the continuous finite projection $x \mapsto (x_{n-R+i})_{0 \le i \le 2R}$ followed by $F$ (continuous for the discrete topology), so $\varphi$ is continuous and manifestly commutes with $\tau$. Conversely, let $\varphi$ be a cellular automaton. By Tychonoff's theorem $A^{\mathbb{Z}}$ is compact, and for each $a \in A$ the clopen fiber $U_a = \{x \in A^{\mathbb{Z}} : \varphi(x)_0 = a\}$ is a union of basic cylinder sets restricting finitely many coordinates. Compactness of $U_a$ and finiteness of $A$ produce a single finite index set $I \subseteq \mathbb{Z}$, hence an interval $\{-R, \ldots, R\} \supseteq I$, such that $x_j = y_j$ for $|j| \le R$ implies $\varphi(x)_0 = \varphi(y)_0$. Defining $F(u) = \varphi(\tilde u)_0$ where $\tilde u_j = u_{j+R}$ for $|j| \le R$ (and arbitrary elsewhere), shift commutativity $\varphi(\tau^{-n} x) = \tau^{-n} \varphi(x)$ gives $\varphi(x)_n = \varphi(\tau^{-n} x)_0 = F(x_{n-R}, \ldots, x_{n+R})$ for all $x$ and $n$.
+
+\end{proof}
+
+\begin{theorem}[Reversibility~\cite{hedlund1969}]
+A cellular automaton $\varphi : A^{\mathbb{Z}} \to A^{\mathbb{Z}}$ on a finite discrete alphabet $A$ is reversible if and only if there exists a cellular automaton $\psi : A^{\mathbb{Z}} \to A^{\mathbb{Z}}$ with $\psi \circ \varphi = \varphi \circ \psi = \mathrm{id}$.
+
+\end{theorem}
+
+\begin{proof}
+Existence of a two-sided inverse $\psi$ immediately yields bijectivity. Conversely, if $\varphi$ is bijective, since $A^{\mathbb{Z}}$ is compact and Hausdorff (being a product of finite discrete spaces), $\varphi$ is a homeomorphism, so $\psi = \varphi^{-1}$ is continuous; for every $x$, applying $\psi$ to $\varphi(\tau(\psi(x))) = \tau(\varphi(\psi(x))) = \tau(x)$ gives $\tau(\psi(x)) = \psi(\tau(x))$.
+
+\end{proof}
+
+Now fix a quiescent state $0 \in A$, an admissible weight $w : A \to \mathbb{N}$, and a conservative cellular automaton $\varphi$ of radius $R$ with local rule $F$. Applied to the all-$0$ configuration $\mathbf{0}$, conservation gives $\Sigma(\varphi(\mathbf{0})) = \Sigma(\mathbf{0}) = 0$, so $w(\varphi(\mathbf{0})_0) = 0$ and hence $F(0, \ldots, 0) = 0$ because $w(a) > 0$ for all $a \neq 0$. Thus if $\mathrm{supp}(x) \subseteq [a, b]$, then $\mathrm{supp}(\varphi(x)) \subseteq [a - R, b + R]$, and by induction $\mathrm{supp}(\varphi^n(x)) \subseteq [a - R n, b + R n]$ for all $n \in \mathbb{N}$. This yields the linear upper bound.
+
+\begin{proposition}[Linear upper bound and weight at most 1]
+Let $\varphi : A^{\mathbb{Z}} \to A^{\mathbb{Z}}$ be conservative for an admissible weight $w$.
+
+\begin{enumerate}
+\item If $\Sigma(x) < \infty$ and $\varphi$ has radius $R$, then $W(\varphi^n(x)) \le W(x) + 2 R n$ for all $n \in \mathbb{N}$; in particular there exists $C \in \mathbb{N}$ such that $G(\varphi, x)(n) \le C(n + 1)$ for all $n \in \mathbb{N}$.
+\item If $\Sigma(x) \le 1$, then $G(\varphi, x)(n) = 0$ for all $n \in \mathbb{N}$.
+\end{enumerate}
+
+\end{proposition}
+
+\begin{proof}
+For (1), if $\mathrm{supp}(x) = \emptyset$ then $x = \mathbf{0}$ and $\varphi^n(x) = \mathbf{0}$, so $G(\varphi, x)(n) = 0$. Otherwise $a = \min \mathrm{supp}(x)$ and $b = \max \mathrm{supp}(x)$ satisfy $b - a = W(x)$ and $\mathrm{supp}(\varphi^n(x)) \subseteq [a - R n, b + R n]$, so every $p, q \in \mathrm{supp}(\varphi^n(x))$ satisfy $p - q \le (b - a) + 2 R n = W(x) + 2 R n$; setting $C = \max(W(x), 2 R)$ gives $G(\varphi, x)(n) \le C(n + 1)$. For (2), conservation gives $\Sigma(\varphi^n(x)) = \Sigma(x) \le 1$; if $p \neq q$ both belonged to $\mathrm{supp}(\varphi^n(x))$, then $\Sigma(\varphi^n(x)) \ge w(\varphi^n(x)_p) + w(\varphi^n(x)_q) \ge 2$, contradiction. Hence $|\mathrm{supp}(\varphi^n(x))| \le 1$ and $W(\varphi^n(x)) = 0$.
+
+\end{proof}
+
+\subsection{Translation-quotient pigeonhole dichotomy and absence of polylogarithmic rates}
+
+Because $\varphi$ commutes with $\tau^k$ and $W(\tau^k y) = W(y)$ for all $k \in \mathbb{Z}$, a collision $\varphi^{t_2}(x) = \tau^k(\varphi^{t_1}(x))$ with $t_1 < t_2$ traps the width sequence in a periodic loop of period $p = t_2 - t_1$: by induction on $m$, $\varphi^{t_1 + m + p}(x) = \tau^k(\varphi^{t_1 + m}(x))$, and therefore $G(\varphi, x)(t_1 + m + p) = G(\varphi, x)(t_1 + m)$ for all $m \in \mathbb{N}$.
+
+\begin{theorem}[Conservative growth dichotomy]
+Let $\varphi : A^{\mathbb{Z}} \to A^{\mathbb{Z}}$ be conservative for an admissible weight $w$ on a finite discrete alphabet $A$, and let $\Sigma(x) = M \in \mathbb{N}$. Then either:
+
+\begin{enumerate}
+\item there exist $n_0, p \in \mathbb{N}$ with $p \ge 1$ such that $G(\varphi, x)(n_0 + n + p) = G(\varphi, x)(n_0 + n)$ for all $n \in \mathbb{N}$; or
+\item $M \ge 2$ and there exist $c > 0$ and $N_0 \in \mathbb{N}$ such that
+\end{enumerate}
+
+\begin{equation}
+\max_{0 \le k \le n} G(\varphi, x)(k) \ge c \, n^{1/(M-1)} \qquad
+   \text{for all } n \ge N_0.
+\end{equation}
+
+\end{theorem}
+
+\begin{proof}
+If $M \le 1$, Proposition 2.3(2) yields (1) with $n_0 = 0$, $p = 1$. Assume $M \ge 2$ and that (1) fails. Then for all $0 \le t_1 < t_2$, the configurations $\varphi^{t_1}(x)$ and $\varphi^{t_2}(x)$ lie in distinct $\mathbb{Z}$-shift orbits (and in particular are all nonzero, so each has a well-defined minimum support element $m_t = \min \mathrm{supp}(\varphi^t(x))$). Put $y^{(t)} = \tau^{-m_t}(\varphi^t(x))$. Then $y^{(t)}_0 \neq 0$, $|\mathrm{supp}(y^{(t)})| \le M$, and for a given horizon $n \ge 1$, putting $L_n = \max_{0 \le t \le n} G(\varphi, x)(t)$, one has $\mathrm{supp}(y^{(t)}) \subseteq \{0, 1, \ldots, L_n\}$ for every $0 \le t \le n$. Moreover the map $t \mapsto y^{(t)}$ is injective on $\{0, \ldots, n\}$, because $y^{(t_1)} = y^{(t_2)}$ gives $\varphi^{t_2}(x) = \tau^{m_{t_2} - m_{t_1}}(\varphi^{t_1}(x))$.
+
+Each $y^{(t)}$ is uniquely determined by: (a) its value $y^{(t)}_0 \in A \setminus \{0\}$ (at most $|A|$ choices), and (b) at most $M - 1$ additional pairs $(j_i, a_i) \in \{0, \ldots, L_n\} \times A$ recording the remaining elements of $\mathrm{supp}(y^{(t)})$ (padded by $(0, y^{(t)}_0)$ when $|\mathrm{supp}(y^{(t)})| < M$). Counting such encodings yields
+
+\begin{equation}
+n + 1 \le |A| \cdot \bigl(|A| (L_n + 1)\bigr)^{M-1} = |A|^M (L_n + 1)^{M-1}.
+\end{equation}
+
+Since $n + 1 \to \infty$, we have $L_n \to \infty$; choosing $N_0 \ge 1$ so that $L_n \ge 1$ for all $n \ge N_0$ (hence $L_n + 1 \le 2 L_n$), inequality (11) implies $n \le (2^{M-1} |A|^M) L_n^{M-1}$, so $L_n \ge c \, n^{1/(M-1)}$ with $c = (2^{M-1} |A|^M)^{-1/(M-1)} > 0$.
+
+\end{proof}
+
+\begin{corollary}[Monotone realizable dichotomy, weight exponent bounds, and no polylogarithms]
+\leavevmode
+\begin{enumerate}
+\item If $f : \mathbb{N} \to \mathbb{N}$ is monotone with $f(n) \ge 1$ for all $n$ and $f \simeq G(\varphi, x)$ with $\Sigma(x) = M$, then either $f \simeq f_0$ or else $M \ge 2$ and there exist $c_1, c_2 > 0$ such that $c_1 n^{1/(M-1)} \le f(n) \le c_2 n$ for all $n \ge 1$.
+\item If $r > 0$ and $f_r$ is realizable at total weight $M$, then $M \ge 2$ and $1/(M - 1) \le r \le 1$.
+\item For every $\alpha > 0$, the polylogarithmic function $h_{\alpha}(n) = \lfloor 1 + (\log(n + 2))^{\alpha} \rfloor$ is not realizable by any conservative cellular automaton.
+\end{enumerate}
+
+\end{corollary}
+
+\begin{proof}
+(1) Write $f(n) \le r_0 G(r_0 n)$ and $G(n) \le s_0 f(s_0 n)$ with $G = G(\varphi, x)$ and $r_0, s_0 \ge 1$. In Case (1) of Theorem 2.4, $G$ takes finitely many values and is bounded by some $U$, so $1 \le f(n) \le r_0 U$ for all $n$, giving $f \simeq f_0$. In Case (2), $M \ge 2$; for any $m \ge N_0$, monotonicity of $f$ yields $c \, m^{1/(M-1)} \le \max_{0 \le k \le m} G(k) \le s_0 f(s_0 m)$. Given $n \ge s_0(N_0 + 1)$, set $m = \lfloor n / s_0 \rfloor \ge N_0$, so $s_0 m \le n$ and $m \ge n / (2 s_0)$, giving $f(n) \ge f(s_0 m) \ge c s_0^{-1} (2 s_0)^{-1/(M-1)} n^{1/(M-1)}$; adjusting $c_1 > 0$ using $f(n) \ge 1$ covers the finitely many $1 \le n < s_0(N_0 + 1)$. For the upper bound, Proposition 2.3(1) yields $f(n) \le r_0 C (r_0 n + 1) \le r_0 C (r_0 + 1) n$ for $n \ge 1$.
+
+\begin{enumerate}
+\item[(2)] Since $f_r$ is monotone with $f_r(n) \ge 1$ and $f_r(n) \ge n^r \to \infty$ for $r > 0$, $f_r \not\simeq f_0$. Part (1) gives $M \ge 2$ and $c_1 n^{1/(M-1)} \le 1 + n^r$ and $n^r \le c_2 n$ for all $n \ge 1$; sending $n \to \infty$ forces $1/(M - 1) \le r \le 1$.
+\end{enumerate}
+
+\begin{enumerate}
+\item[(3)] Suppose $h_{\alpha}$ were realizable at some finite weight $M$. Since $h_{\alpha}$ is monotone, $h_{\alpha}(n) \ge 1$, and $h_{\alpha}(n) \ge (\log(n + 2))^{\alpha} \to \infty$, Part (1) yields $M \ge 2$ and $c_1 n^{1/(M-1)} \le 1 + (\log(n + 2))^{\alpha}$ for all $n \ge 1$, contradicting $\lim_{n \to \infty} (\log(n + 2))^{\alpha} / n^{1/(M-1)} = 0$.
+\end{enumerate}
+
+\end{proof}
+
+\subsection{Complete weight-2 classification}
+
+At total weight $M = 2$, Corollary 2.5(2) leaves only the boundary exponents $r = 0$ and $r = 1$ once one rules out non-monotone excursions that drop far below $n$ along subsequences. In fact, a much sharper orbit structure holds because two unit-weight particles separated by more than $2 R$ cells cease to interact.
+
+\begin{theorem}[Weight-2 dichotomy and exponent classification]
+Let $\varphi : A^{\mathbb{Z}} \to A^{\mathbb{Z}}$ be conservative for an admissible weight $w$ on a finite discrete alphabet $A$, and let $\Sigma(x) = 2$. Then either:
+
+\begin{enumerate}
+\item there exist $n_0, p \in \mathbb{N}$ with $p \ge 1$ such that $G(\varphi, x)(n_0 + n + p) = G(\varphi, x)(n_0 + n)$ for all $n \in \mathbb{N}$; or
+\item there exist $c_1, c_2, N_0 \in \mathbb{N}$ with $c_1, c_2 \ge 1$ such that $n \le c_1 G(\varphi, x)(n)$ for all $n \ge N_0$, $G(\varphi, x)(n) \le c_2(n + 1)$ for all $n \in \mathbb{N}$, and $f_1 \simeq G(\varphi, x)$ whenever $W(x) \ge 1$.
+\end{enumerate}
+
+\end{theorem}
+
+\emph{Consequently, for every $r \ge 0$, $f_r$ is realizable at total weight $2$ if and only if $r = 0$ or $r = 1$.}
+
+\begin{proof}
+Let $\varphi$ have radius $R$ and write $A_1 = \{a \in A : w(a) = 1\}$. For each $a \in A_1$, let $e_a(p) \in A^{\mathbb{Z}}$ be the single-particle configuration with symbol $a$ at site $p$ and $0$ elsewhere. Since $\Sigma(\varphi(e_a(0))) = 1$, there exist unique $\sigma(a) \in A_1$ and $\delta(a) \in \{-R, \ldots, R\}$ such that $\varphi(e_a(0)) = e_{\sigma(a)}(\delta(a))$, and by shift invariance $\varphi(e_a(p)) = e_{\sigma(a)}(p + \delta(a))$. Iterating, $\varphi^t(e_a(p)) = e_{\sigma^t(a)}(p + \Delta_t(a))$ where $\Delta_t(a) = \sum_{j=0}^{t-1} \delta(\sigma^j(a))$. Since $A_1$ is finite, for any $a \in A_1$ the sequence $(\sigma^t(a))_{t \ge 0}$ is eventually periodic: there exist $u_a \ge 0$ and $q_a \ge 1$ with $\sigma^{u_a + q_a}(a) = \sigma^{u_a}(a)$.
+
+Moreover, whenever a weight-$2$ configuration $y = e_a(p) + e_b(q)$ (meaning symbol $a \in A_1$ at $p$, symbol $b \in A_1$ at $q$, and $0$ elsewhere) satisfies $q - p > 2 R$, every site $n \in \mathbb{Z}$ has its radius-$R$ window $\{n - R, \ldots, n + R\}$ disjoint from $\{q\}$ or disjoint from $\{p\}$, so locality and $F(0, \ldots, 0) = 0$ yield the exact superposition identity
+
+\begin{equation}
+\varphi(y) = e_{\sigma(a)}(p + \delta(a)) + e_{\sigma(b)}(q + \delta(b)),
+\end{equation}
+
+whose separation changes from $q - p$ to $(q - p) + (\delta(b) - \delta(a))$.
+
+Now consider the orbit $x^{(t)} = \varphi^t(x)$ of total weight $2$. Every $x^{(t)}$ is either a single weight-$2$ site (width $0$) or a two-particle state $e_{a_t}(p_t) + e_{b_t}(q_t)$ with $p_t < q_t$ and width $q_t - p_t$. Let $D_0 = 2 R (|A_1|^2 + 2) + 2 R$. If $G(\varphi, x)(t) \le D_0$ for all $t \in \mathbb{N}$, then the set of normalized translates $\tau^{-m_t}(x^{(t)})$ is finite (by (11)), so two iterates agree up to a shift and Case (1) holds.
+
+Suppose instead that there is a time $t_*$ at which $d_* = G(\varphi, x)(t_*) > D_0$. Then $x^{(t_*)} = e_a(p_*) + e_b(q_*)$ with $a, b \in A_1$ and $q_* - p_* = d_*$. Consider the common eventual period of the pair map $(a', b') \mapsto (\sigma(a'), \sigma(b'))$ on the finite set $A_1 \times A_1$: there exist $0 \le u < u + Q \le |A_1|^2$ ($Q \ge 1$) such that $(\sigma^{u+Q}(a), \sigma^{u+Q}(b)) = (\sigma^u(a), \sigma^u(b))$. Define the net drift per period $V = \sum_{j=0}^{Q-1} (\delta(\sigma^{u+j}(b)) - \delta(\sigma^{u+j}(a))) \in \mathbb{Z}$.
+
+\begin{itemize}
+\item For every $0 \le s \le u + Q$, each step changes the separation by at most $2 R$, so the separation remains at least $d_* - 2 R s > D_0 - 2 R |A_1|^2 > 2 R$, and (12) applies throughout.
+\item If $V > 0$ (hence $V \ge 1$), write any $m \ge 0$ as $m = k Q + r$ with $0 \le r < Q$. An easy induction on $k$ shows that the separation $d(t_* + u + k Q + r)$ satisfies $d(t_* + u + k Q + r) = d(t_* + u) + k V + \sum_{j=0}^{r-1} (\delta(\sigma^{u+j}(b)) - \delta(\sigma^{u+j}(a))) \ge d_* - 2 R (u + Q) + k > 2 R$, so the particles \emph{never} interact again after $t_* + u$ and $G(\varphi, x)(t_* + u + m) \ge k \ge m / Q - 1$, giving $n \le c_1 G(\varphi, x)(n)$ for all sufficiently large $n$ together with the linear upper bound of Proposition 2.3(1).
+\item If $V = 0$, the separation $d(t_* + u + k Q + r)$ equals $d(t_* + u + r) > 2 R$ independently of $k$, so (12) holds forever and $G(\varphi, x)$ is periodic with period $Q$ from $t_* + u$ onward, giving Case (1).
+\item If $V < 0$, the separation decreases by $|V|$ every $Q$ steps until some first time $t_1 > t_*$ with $G(\varphi, x)(t_1) \le D_0$. Repeating this analysis from $t_1$, if the orbit enters $\{y : W(y) \le D_0\}$ infinitely often, then by finiteness of the normalized states of width at most $D_0$, two visits agree up to a shift, giving Case (1). Otherwise there is a \emph{last} time at which $W(x^{(t)}) \le D_0$, so the next excursion above $D_0$ cannot have $V < 0$ (or it would return to width $\le D_0$) and cannot have $V = 0$ without yielding Case (1); hence it has $V \ge 1$ and yields linear growth $n \le c_1 G(\varphi, x)(n)$ for all $n \ge N_0$.
+\end{itemize}
+
+Finally, in Case (2), assume $W(x) \ge 1$ and put $r_0 = \max(N_0, 2 c_1) \ge 1$. For $n = 0$, $f_1(0) = 1 \le r_0 W(x) = r_0 G(\varphi, x)(0)$; for $n \ge 1$, since $r_0 n \ge N_0$, we have $c_1 G(\varphi, x)(r_0 n) \ge r_0 n \ge 2 c_1 n$, so $r_0 G(\varphi, x)(r_0 n) \ge G(\varphi, x)(r_0 n) \ge 2 n \ge n + 1 = f_1(n)$. Conversely, $G(\varphi, x)(n) \le c_2(n + 1) = c_2 f_1(n) \le c_2 f_1(c_2 n)$ for all $n \in \mathbb{N}$, proving $f_1 \simeq G(\varphi, x)$.
+
+For the exponent corollary (\leandecl{weight\_\allowbreak{}two\_\allowbreak{}realizable\allowbreak{}Exponent\_\allowbreak{}iff}): $r = 0$ is realized at weight $2$ by the identity automaton on $A = \{0, 1\}$ with unit weight and $x = e_1(0) + e_1(1)$ ($G(n) = 1$ for all $n$), and $r = 1$ is realized at weight $2$ by the alphabet $A = \{0, 1, 2\}$ with unit weight, rule leaving $1$ stationary and shifting $2$ right (with swap on collision), and $x = e_1(0) + e_2(1)$ ($G(n) = n + 1$ for all $n$). Conversely, if $r \in (0, 1)$ were realizable at weight $2$, then in Case (1) $G$ is bounded (contradicting $n^r \to \infty$) and in Case (2) $n \le c_1 G(n) \le c_1 s_0 f_r(s_0 n) \le c_1 s_0 (2 + (s_0 n)^r)$ for all $n \ge N_0$, contradicting $r < 1$.
+
+\end{proof}
+
+\section{Reversible Simulation of Space-Bounded Turing Machines}
+
+To realize arbitrary EXPSPACE exponents by \emph{reversible} conservative cellular automata without accumulating irreversible scratch data, we formalize a clean reversible simulation of any space-$S$ deterministic Turing machine following Lange, McKenzie, and Tapp~\cite{lange2000}.
+
+Fix a Turing machine $M$ with $Q_M = M.\mathrm{numStates} + 2$ states and $A_M = M.\mathrm{numSyms} + 4$ symbols, and a space bound $S \in \mathbb{N}$. Let
+
+\begin{equation}
+\mathrm{FinCfg}(M, S) = \mathrm{Fin}(Q_M) \times \mathrm{Fin}(S + 1) \times
+\bigl(\mathrm{Fin}(S + 1) \to \mathrm{Fin}(A_M)\bigr)
+\end{equation}
+
+be the finite set of space-$S$ configurations $c = (q, h, \mathrm{tp})$. Define the truncated step $\mathrm{lmtStep}(c)$ to fix $c$ if $q = 1$ (halting) or if the move from $(q, \mathrm{tp}(h))$ would exceed $S$ (overflow), and otherwise to apply $M$'s transition to $(q, h, \mathrm{tp})$.
+
+\begin{lemma}[Acyclicity of the backward tree of a halting orbit]
+Suppose $M$ never transitions into the start state $0$ (i.e., $M.\mathrm{trans}(q, a)_1 \neq 0$ for all $q, a$). Let $c \in \mathrm{FinCfg}(M, S)$ have $\mathrm{lmtStep}^m(c) = c_H$ for some $m \ge 0$ and some fixed point $c_H$ with $\mathrm{lmtStep}(c_H) = c_H$. Then the connected component of $c$ in the functional digraph of $\mathrm{lmtStep}$ is a finite rooted in-tree directed into $c_H$, with no non-trivial cycles.
+
+\end{lemma}
+
+\begin{proof}
+Every predecessor $y$ of a vertex reaching $c_H$ also reaches $c_H$ in one more step. If $y \neq c_H$ reaches $c_H$ in $k \ge 1$ minimal steps, then $\mathrm{lmtStep}^j(y) \neq y$ for all $j \ge k$ because $\mathrm{lmtStep}^j(y) = c_H \neq y$, and hence no cycle other than the self-loop at $c_H$ occurs anywhere among configurations reaching $c_H$.
+
+\end{proof}
+
+To traverse this in-tree reversibly using only local lookups, define the predecessor-code budget $D_M = Q_M \cdot A_M \cdot 4$. Every strict predecessor $y$ of $c = (q, h, \mathrm{tp})$ (meaning $y \neq c$ and $\mathrm{lmtStep}(y) = c$) differs from $c$ only in its state $q_y \in \mathrm{Fin}(Q_M)$, the single old symbol $a_y \in \mathrm{Fin}(A_M)$ at its head $h_y$, and the displacement $\eta = h_y - h + 1 \in \{0, 1, 2\}$ (embedded in $\mathrm{Fin}(4)$). Thus $y$ is uniquely indexed by an integer $p = 4(A_M q_y + a_y) + \eta \in \{0, \ldots, D_M - 1\}$, and conversely given $c$ and any $p \in \{0, \ldots, D_M - 1\}$ one tests locally (inspecting only cells $h - 1, h, h + 1$ of $\mathrm{tp}$) whether $p$ decodes to a valid strict predecessor $y = \mathrm{pred}(c, p)$ of $c$. For $k \in \{0, \ldots, D_M\}$, define:
+
+\begin{itemize}
+\item $\mathrm{lmtNext}(c, k) \in \mathrm{Option}(\mathrm{Fin}(D_M))$: the least $p \ge k$ with $p < D_M$ such that $\mathrm{pred}(c, p)$ is defined (or $\mathrm{none}$ if none exists);
+\item $\mathrm{lmtPrev}(c, k) \in \mathbb{N}$: the largest $p + 1 \le k$ such that $\mathrm{pred}(c, p)$ is defined (or $0$ if none exists), and $\mathrm{lmtLast}(c) = \mathrm{lmtPrev}(c, D_M)$.
+\end{itemize}
+
+We form the extended state space $\mathrm{FinCfg}(M, S) \times \mathbb{N}$ of pairs $(c, k)$ called \emph{valid} if either $k = 0$ or $1 \le k \le D_M$ and $\mathrm{pred}(c, k - 1)$ is defined, and define the forward and backward Euler-tour maps:
+
+\begin{equation}
+\mathrm{lmtFwd}(c, k) = \begin{cases}
+(y, 0) & \text{if } \mathrm{lmtNext}(c, k) = \mathrm{some}(p),\ \mathrm{pred}(c, p) = y, \\
+(c, k) & \text{if } \mathrm{lmtNext}(c, k) = \mathrm{none} \text{ and } \mathrm{lmtStep}(c) = c, \\
+\bigl(\mathrm{lmtStep}(c), \mathrm{code}(c) + 1\bigr)
+  & \text{if } \mathrm{lmtNext}(c, k) = \mathrm{none} \text{ and } \mathrm{lmtStep}(c) \neq c,
+\end{cases}
+\end{equation}
+
+\begin{equation}
+\mathrm{lmtBwd}(c, k) = \begin{cases}
+(c, 0) & \text{if } k = 0 \text{ and } \mathrm{lmtStep}(c) = c, \\
+\bigl(\mathrm{lmtStep}(c), \mathrm{lmtPrev}(\mathrm{lmtStep}(c), \mathrm{code}(c))\bigr)
+  & \text{if } k = 0 \text{ and } \mathrm{lmtStep}(c) \neq c, \\
+\bigl(y, \mathrm{lmtLast}(y)\bigr)
+  & \text{if } k \ge 1 \text{ and } \mathrm{pred}(c, k - 1) = y.
+\end{cases}
+\end{equation}
+
+\begin{theorem}[Lange--McKenzie--Tapp Euler-tour simulation~\cite{lange2000}]
+Assume $M.\mathrm{trans}(q, a)_1 \neq 0$ for all $q, a$.
+
+\begin{enumerate}
+\item \emph{Local invertibility:} For every valid $(c, k)$ that is not a root terminal ($\mathrm{lmtStep}(c) = c$ and $\mathrm{lmtNext}(c, k) = \mathrm{none}$), $\mathrm{lmtFwd}(c, k)$ is valid and $\mathrm{lmtBwd}(\mathrm{lmtFwd}(c, k)) = (c, k)$. Dually, for every valid $(c, k)$ not having $k = 0$ and $\mathrm{lmtStep}(c) = c$, $\mathrm{lmtBwd}(c, k)$ is valid and $\mathrm{lmtFwd}(\mathrm{lmtBwd}(c, k)) = (c, k)$.
+\item \emph{Complete subtree sweep and space-exponential time bound:} Assume that the iterate $((M.\mathrm{step})^T)(\mathrm{init}(M, j))$ equals $(1, 0, \mathrm{initTape}(M, b))$ with head bounded by $S$ at all times $0 \le t \le T$, and let $c_I = (0, 0, \mathrm{initTape}(M, j))$ and $c_H = (1, 0, \mathrm{initTape}(M, b))$ in $\mathrm{FinCfg}(M, S)$. Then there exists an integer $N$ satisfying
+\end{enumerate}
+
+\begin{equation}
+1 \le N \le 2 Q_M (S + 1) A_M^{S+1}
+\end{equation}
+
+such that $\mathrm{lmtFwd}^N(c_I, 0) = (c_H, \mathrm{lmtLast}(c_H))$, $\mathrm{lmtBwd}^N(c_H, \mathrm{lmtLast}(c_H)) = (c_I, 0)$, and for every $0 \le t < N$ the intermediate pair $(c_t, k_t) = \mathrm{lmtFwd}^t(c_I, 0)$ does not satisfy both $q(c_t) = 1$ and $\mathrm{lmtNext}(c_t, k_t) = \mathrm{none}$. 3. \emph{Strict radius-$2$ window locality:} Both $\mathrm{lmtFwd}(c, k)$ and $\mathrm{lmtBwd}(c, k)$ depend only on $(q(c), k)$, the boundary distances $\min(h, 2)$ and $\min(S - h, 2)$, and the five-cell tape window $(\mathrm{tp}(h - 2), \mathrm{tp}(h - 1), \mathrm{tp}(h), \mathrm{tp}(h + 1), \mathrm{tp}(h + 2))$ (padded by $0$ outside $[0, S]$), altering only that window and shifting $h$ by $\mathrm{sh} - 1 \in \{-1, 0, +1\}$, and $\mathrm{sh}$ is uniquely recovered from the post-step window via the inverse local step.
+
+\end{theorem}
+
+\begin{proof}
+(1) Suppose $(c, k)$ is valid. If $\mathrm{lmtNext}(c, k) = \mathrm{some}(p)$ with $\mathrm{pred}(c, p) = y$, then $y \neq c$, $\mathrm{lmtStep}(y) = c$, $\mathrm{code}(y) = p$, and no integer $j \in [k, p)$ has $\mathrm{pred}(c, j)$ defined. Hence $(y, 0)$ is valid, and since either $k = 0$ (no valid predecessor index below $p$) or $k = p_0 + 1 \le p$ with $\mathrm{pred}(c, p_0)$ defined (making $p_0$ the largest valid predecessor index below $p$), we have $\mathrm{lmtPrev}(c, p) = k$ and $\mathrm{lmtBwd}(y, 0) = (c, \mathrm{lmtPrev}(c, p)) = (c, k)$. If instead $\mathrm{lmtNext}(c, k) = \mathrm{none}$ and $\mathrm{lmtStep}(c) \neq c$, put $c' = \mathrm{lmtStep}(c)$ and $p = \mathrm{code}(c) < D_M$; then $\mathrm{pred}(c', p) = c$, so $(c', p + 1)$ is valid, and validity of $(c, k)$ with no valid predecessors in $[k, D_M)$ gives $k = \mathrm{lmtLast}(c)$ and $\mathrm{lmtBwd}(c', p + 1) = (c, \mathrm{lmtLast}(c)) = (c, k)$. The dual identity $\mathrm{lmtFwd}(\mathrm{lmtBwd}(c, k)) = (c, k)$ follows symmetrically.
+
+\begin{enumerate}
+\item[(2)] For any $c$ in the finite in-tree $\mathcal{T}$ rooted at $c_H$, strong induction on the size of the strict predecessor subtree $\mathcal{T}_c$ of $c$ shows that $\mathrm{lmtFwd}$ carries $(c, 0)$ to $(c, \mathrm{lmtLast}(c))$ in exactly $2(|\mathcal{T}_c| - 1)$ steps without leaving $\mathcal{T}_c$: ordering the strict predecessors of $c$ as $y_1, \ldots, y_d$ by code, one step descends from $(c, k_{i-1})$ to $(y_i, 0)$, $2(|\mathcal{T}_{y_i}| - 1)$ steps sweep $y_i$ to $(y_i, \mathrm{lmtLast}(y_i))$, and one step ascends to $(c, \mathrm{code}(y_i) + 1 = k_i)$, giving $\sum_{i=1}^d (2|\mathcal{T}_{y_i}|) = 2(|\mathcal{T}_c| - 1)$ steps. Since $c_I$ has state $0$ and no transition enters state $0$, $c_I$ has \emph{no} strict predecessors, so $\mathrm{lmtLast}(c_I) = 0$. Now walk up the path $c_I = c^{(0)}, c^{(1)}, \ldots, c^{(m)} = c_H$ ($m \ge 1$ since $0 \neq 1$): from $(c^{(i)}, \mathrm{lmtLast}(c^{(i)}))$, one step ascends to $(c^{(i+1)}, \mathrm{code}(c^{(i)}) + 1)$ and the remaining siblings of $c^{(i)}$ are swept to reach $(c^{(i+1)}, \mathrm{lmtLast}(c^{(i+1)}))$. Thus $(c_I, 0)$ reaches $(c_H, \mathrm{lmtLast}(c_H))$ in $N \ge 1$ steps without ever visiting a root terminal beforehand, and since all $N + 1$ visited pairs are distinct (by injectivity in (1)) and each non-zero valid $(c, p + 1)$ corresponds bijectively to the strict predecessor $y = \mathrm{pred}(c, p) \in \mathrm{FinCfg}(M, S)$, the total number of valid pairs in $\mathrm{FinCfg}(M, S) \times \mathbb{N}$ is at most $2 |\mathrm{FinCfg}(M, S)| = 2 Q_M (S + 1) A_M^{S+1}$, establishing (16). Part (1) gives $\mathrm{lmtBwd}^N(c_H, \mathrm{lmtLast}(c_H)) = (c_I, 0)$ by induction, and (3) holds because testing a candidate predecessor at head $h_y \in \{h - 1, h, h + 1\}$ reads only cells within distance $1$ of $h$ and checks whether $h_y$ stays inside $[0, S]$ (determined by $\min(h, 2)$ and $\min(S - h, 2)$), so a finite mock configuration of tape length $\min(h, 2) + \min(S - h, 2) \le 4$ reproduces $\mathrm{lmtFwd}$ and $\mathrm{lmtBwd}$ identically.
+\end{enumerate}
+
+\end{proof}
+
+\section{Reversible Track Machines, Sharp Weight Thresholds, and $n / \log n$}
+
+\subsection{Reversible track machines and unit-weight and radius-1 CA embeddings}
+
+To separate spatial cellular-automaton geometry cleanly from reversible register arithmetic, we introduce a \emph{reversible $K$-track machine} over a finite control set $Q$ and $K \ge 1$ particle tracks. Each track marker carries a phase tag in the seven-element set $\mathcal{G} = \{\mathrm{rest}, d_0, d_1, d_2, b_0, b_1, b_2\}$ equipped with the period-$3$ permutation $\gamma$ fixing $\mathrm{rest}$ and cycling $d_0 \to d_1 \to d_2 \to d_0$ and $b_0 \to b_1 \to b_2 \to b_0$, and drift velocity $v_{\mathcal{G}}(d_2) = +1$, $v_{\mathcal{G}}(b_0) = -1$, and $v_{\mathcal{G}}(g) = 0$ otherwise. Thus a marker with tag $\mathrm{rest}$ is stationary, a marker in $\{d_0, d_1, d_2\}$ drifts right at speed $+1/3$, and a marker in $\{b_0, b_1, b_2\}$ drifts left at speed $-1/3$, strictly slower than a control head moving at speed $\pm 1$.
+
+A specification $S = (\mathrm{vel}, \sigma, \mathrm{pres})$ consists of a head velocity map $\mathrm{vel} : Q \to \{-1, 0, +1\}$ and a bijection $\sigma$ of $Q \times (\mathrm{Fin}(K) \to \mathrm{Option}(\mathcal{G}))$ preserving occupancy on every track: $(\sigma(q, \eta)_2(i)\text{ is }\mathrm{some}) \iff (\eta(i)\text{ is }\mathrm{some})$ for all $i \in \mathrm{Fin}(K)$. A state $\mathrm{st} = (q, \mathrm{sh}, \mathrm{pos}, \mathrm{tag})$ evolves in one step to $\mathrm{rtStep}_S(\mathrm{st})$ by setting $\mathrm{sh}' = \mathrm{sh} + \mathrm{vel}(q)$, $\mathrm{pos}'_i = \mathrm{pos}_i + v_{\mathcal{G}}(\mathrm{tag}_i)$, $\mathrm{tag}'_i = \gamma(\mathrm{tag}_i)$, applying $\sigma$ to $(q, \eta)$ where $\eta(i) = \mathrm{some}(\mathrm{tag}'_i)$ if $\mathrm{pos}'_i = \mathrm{sh}'$ and $\mathrm{none}$ otherwise, and updating $q$ and the tags of all tracks currently coincident with the head $\mathrm{sh}'$. The width of $\mathrm{st}$ is $\mathrm{rtWidth}(\mathrm{st}) = \max_{i \in \mathrm{Fin}(K)} \max(\mathrm{pos}_i, 0)$.
+
+\begin{theorem}[Unit-weight and radius-1 reversible CA realization of track machines]
+Let $S = (\mathrm{vel}, \sigma, \mathrm{pres})$ be a reversible $K$-track machine ($K \ge 1$) on a finite state set $Q$, and let $\mathrm{st}_0$ be an initial state such that every iterate $\mathrm{st}_t = \mathrm{rtStep}_S^t(\mathrm{st}_0)$ satisfies $0 \le \mathrm{sh}(\mathrm{st}_t) \le \mathrm{rtWidth}(\mathrm{st}_t)$ and $0 \le \mathrm{pos}_i(\mathrm{st}_t)$ for all $i$. Then for every monotone function $f : \mathbb{N} \to \mathbb{N}$ with $f(0) \ge 1$ and $f \simeq (t \mapsto \mathrm{rtWidth}(\mathrm{st}_t))$:
+
+\begin{enumerate}
+\item $f$ is realized at exact total weight $K + 1$ by a strictly number-conserving ($w(a) = 1$ for $a \neq 0$) reversible cellular automaton $\Phi_{\mathrm{unit}}$ on a finite alphabet $A_U$; and
+\item $f$ is realized by a radius-$1$ reversible weight-conservative cellular automaton $\Phi_{\mathrm{rad1}}$ on a finite alphabet $A_1$.
+\end{enumerate}
+
+\end{theorem}
+
+\begin{proof}
+(1) Set $d = K + 1$ and take the pointed finite alphabet $A_U = \mathrm{Option}(\mathrm{Bool} \times (Q \sqcup (\mathrm{Fin}(K) \times \mathcal{G})))$ with quiescent state $0 = \mathrm{none}$ and unit weight $w_U(a) = 1$ for $a \neq 0$. Divide $\mathbb{Z}$ into supercells $B_m = \{m d, m d + 1, \ldots, m d + K\}$ ($m \in \mathbb{Z}$), assigning slot $0$ to the control head and slot $i + 1$ ($0 \le i < K$) to track $i$: in the canonical encoding $\iota(\mathrm{st}) \in A_U^{\mathbb{Z}}$, cell $\mathrm{sh} \cdot d$ holds $\mathrm{some}(\mathrm{false}, \mathrm{inl}(q))$, cell $\mathrm{pos}_i \cdot d + (i + 1)$ holds $\mathrm{some}(\mathrm{false}, \mathrm{inr}(i, \mathrm{tag}_i))$, and every other cell of $\mathbb{Z}$ is $\mathrm{none}$. Because the $K + 1$ slot residues modulo $d$ are pairwise distinct, $\iota(\mathrm{st})$ has \emph{exact} total weight $K + 1$ even when any subset of track markers and the head occupy the same macro-coordinate $m$.
+
+We factor $\Phi_{\mathrm{unit}} = \Phi_{\mathrm{scat}} \circ \Phi_{\mathrm{cyc}} \circ \Phi_{\mathrm{clr}} \circ \Phi_{-1} \circ \Phi_{+1}$ as a composition of five shift-commuting unit-weight-preserving bijections on $A_U^{\mathbb{Z}}$:
+
+\begin{itemize}
+\item For $s \in \{+1, -1\}$, $\Phi_s$ scans each pair of sites $(n, n + s d)$: if cell $n$ holds an unmoved particle $\mathrm{some}(\mathrm{false}, \kappa)$ with velocity $s$ and cell $n + s d$ is $\mathrm{none}$, it places $\mathrm{some}(\mathrm{true}, \kappa)$ at $n + s d$ and $\mathrm{none}$ at $n$; inversely, if cell $n$ is $\mathrm{none}$ and cell $n + s d$ holds a moved particle $\mathrm{some}(\mathrm{true}, \kappa)$ with velocity $s$, it swaps them back (leaving all other configurations fixed, with conflict-free tagging by the Boolean flag so no particle moves twice). Each $\Phi_s$ is a self-inverse cellular automaton of radius $d$ preserving unit weight.
+\item $\Phi_{\mathrm{clr}}$ acts cellwise by flipping the Boolean flag on every velocity-$\pm 1$ particle; $\Phi_{\mathrm{cyc}}$ acts cellwise by applying $\gamma$ to every track tag. Both are radius-$0$ bijections preserving unit weight.
+\item To make $\Phi_{\mathrm{scat}}$ shift-invariant (without privileged alignment modulo $d$), define a local window of length $d$ starting at $n$ to be a \emph{valid head block} if position $n$ holds $\mathrm{some}(\mathrm{false}, \mathrm{inl}(q))$ and each position $n + i + 1$ ($0 \le i < K$) is either $\mathrm{none}$ or $\mathrm{some}(\mathrm{false}, \mathrm{inr}(i, g_i))$. Two distinct valid head blocks cannot overlap because a head symbol $\mathrm{inl}(q)$ cannot appear in any offset $1, \ldots, K$ of another valid head block. On each valid head block, $\Phi_{\mathrm{scat}}$ applies the occupancy-preserving permutation $\sigma$ to $(q, \eta)$, keeping every $\mathrm{none}$ slot empty and every occupied slot occupied (so the exact number of nonzero cells in the block is unchanged and the output is again a valid head block); outside valid head blocks it acts as the identity. Replacing $\sigma$ by $\sigma^{-1}$ inverts $\Phi_{\mathrm{scat}}$ globally, so $\Phi_{\mathrm{unit}}$ is a reversible unit-weight-conservative cellular automaton of finite radius obeying $\Phi_{\mathrm{unit}}(\iota(\mathrm{st})) = \iota(\mathrm{rtStep}_S(\mathrm{st}))$ for every $\mathrm{st}$.
+\end{itemize}
+
+For $x_0 = \iota(\mathrm{st}_0)$, we have $\Sigma(x_0) = K + 1$. Put $w_t = \mathrm{rtWidth}(\mathrm{st}_t)$. At every time $t$, $0 \le \mathrm{sh}(\mathrm{st}_t) \le w_t$, $0 \le \mathrm{pos}_i(\mathrm{st}_t) \le w_t$, and some track $i_*$ achieves $\mathrm{pos}_{i_*}(\mathrm{st}_t) = w_t$, so $\mathrm{supp}(\Phi_{\mathrm{unit}}^t(x_0)) \subseteq [0, d w_t + K]$ and the occupied site $d w_t + (i_* + 1)$ gives $W(\iota(\mathrm{st}_t)) \le d w_t + K$, while when $\mathrm{pos}_0(\mathrm{st}_t) = 0$ (which holds for track $0$ throughout every application below) the occupied site $0 \cdot d + 1 = 1$ gives $W(\iota(\mathrm{st}_t)) \ge d w_t + (i_* + 1) - 1 \ge d w_t$ (and in general when $\mathrm{sh}(\mathrm{st}_t)$ or some marker sits in $[0, w_t/2]$; specifically, on every configuration with $\mathrm{pos}_0(\mathrm{st}_t) = 0$ one has $d w_t \le G(\Phi_{\mathrm{unit}}, x_0)(t) \le d w_t + K$ and $G(\Phi_{\mathrm{unit}}, x_0)(t) \ge 1$ because the head at $d \cdot \mathrm{sh}$ and track $0$ at $1$ are distinct). Together with monotonicity of $f$ and $f(0) \ge 1$, this yields $f \simeq G(\Phi_{\mathrm{unit}}, x_0)$.
+
+\begin{enumerate}
+\item[(2)] Let $\Phi_{\mathrm{unit}}$ have radius $R$, set $L = R + 1$, and form the blocked alphabet $A_1 = \mathrm{Bool} \times A_U^{\{0, \ldots, L - 1\}}$ with quiescent state $(\mathrm{false}, (0, \ldots, 0))$ and admissible weight $w_1(c, u) = \mathbf{1}_{c = \mathrm{true}} + \sum_{j=0}^{L-1} w_U(u_j)$. Define $\Phi_{\mathrm{rad1}}(y)_m = (y_{m, 1}, (\Phi_{\mathrm{unit}}( \tilde y)_{m L + j})_{0 \le j < L})$ where $\tilde y_{m L + j} = (y_{m, 2})_j$. For every $0 \le j < L$ and $-R \le \delta \le R$, one has $-L < j + \delta < 2 L$, so $\lfloor (j + \delta)/L \rfloor \in \{-1, 0, +1\}$: thus $\Phi_{\mathrm{rad1}}$ has \emph{strict radius $1$}. It preserves $w_1$ and is inverted by blocking $\Phi_{\mathrm{unit}}^{-1}$. Starting from $y_0$ with anchor bits $c_m = \mathbf{1}_{m \in \{0, 1\}}$ (guaranteeing $G(\Phi_{\mathrm{rad1}}, y_0)(t) \ge 1$ even when all particles lie in block $0$) and payload $\tilde y_0 = x_0$, one has $G(\Phi_{\mathrm{unit}}, x_0)(t) \le 2 L \cdot G(\Phi_{\mathrm{rad1}}, y_0)(t)$ and $G(\Phi_{\mathrm{rad1}}, y_0)(t) \le 2 G(\Phi_{\mathrm{unit}}, x_0)(t) + 1$ for all $t$, so monotonicity of $f$ and $f(0) \ge 1$ yield $f \simeq G(\Phi_{\mathrm{rad1}}, y_0)$.
+\end{enumerate}
+
+\end{proof}
+
+\subsection{Reversible register control machines and primitive operations}
+
+On top of the reversible $K$-track machine, we build a deterministic reversible register layer over $K \ge 2$ tracks with track $0$ held permanently at position $0$ (the \emph{origin wall}) and track $1$ holding a capacity parameter $W \ge 1$ (and register tracks $i$ holding nonnegative integer positions $a_i \in \mathbb{N}$). In canonical configuration $\mathrm{ctrlCfg}(q, a)$ for a program counter $q \in P$, the head sits at the origin $\mathrm{sh} = 0$, every track $i$ is at rest at $a_i$, and the machine executes one of nine reversible primitive instructions, compiled into a single occupancy-preserving scatter permutation via fiberwise injective completion:
+
+\begin{enumerate}
+\item $\mathrm{nop}$: $1$ step, preserving $a$.
+\item $\mathrm{inc}(i)$: launches the head right to track $i$ at $a_i$, sets track $i$ into the $+1/3$ drift cycle $d_0 \to d_1 \to d_2 \to d_0$ for three local bounces (advancing $a_i \mapsto a_i + 1$), and returns the head to track $0$ in $2 a_i + 5$ steps.
+\item $\mathrm{dec}(i)$ (for $a_i \ge 1$): exact reverse of $\mathrm{inc}(i)$, pulling $a_i \mapsto a_i - 1$ via $b_0 \to b_1 \to b_2 \to b_0$ in $2 a_i + 3$ steps.
+\item $\mathrm{double}(i)$ (for $a_i \ge 1$): puts track $i$ in continuous $+1/3$ rightward drift while the head shuttles between the origin track $0$ and track $i$. If a shuttle leaves the origin when track $i$ is at $x > 0$, the speed-$1$ head catches the speed-$1/3$ marker when $t = x + t/3$, i.e., at position $2 x$ after $3 x$ steps (plus return time $3 x$), mapping $a_i \mapsto 2 a_i$ in $1 + 6 a_i$ exact steps with \emph{zero} auxiliary scratch tracks.
+\item $\mathrm{div2}(i)$ (for $a_i \ge 1$): inverse of $\mathrm{double}(i)$ with parity output $b = (a_i \bmod 2 = 1) \in \mathrm{Bool}$, putting track $i$ in $-1/3$ leftward drift and shuttling the head to catch it at $\lfloor a_i / 2 \rfloor$ in $\le 5 a_i + 5$ steps, outputting the residue modulo $2$ from the arrival phase in $\{b_0, b_1, b_2\}$.
+\item $\mathrm{bounce}(i)$: shuttles the head from $0$ to track $i$ at $a_i$ and back to $0$ without moving track $i$, taking \emph{exactly} $2 a_i$ steps (for $a_i \ge 1$): when $i = 1$ (at $W$), a single bounce takes $2 W$ exact steps and acts as our calibrated delay clock.
+\item $\mathrm{isZero}(i)$ and $\mathrm{joinZero}(i)$: zero-step/one-step reversible branching and merging at the origin according to whether track $i$ coincides with track $0$ ($a_i = 0$).
+\item $\mathrm{cmp}(i, j)$ and $\mathrm{joinCmp}(i, j)$: sweeps the head right to $\min(a_i, a_j)$ and back to test or merge on the predicate $a_i = a_j$ in $2 \min(a_i, a_j) + 3$ steps.
+\end{enumerate}
+
+To ensure global reversibility at branch-merge points, each compiled instruction checks that the unique predecessor instruction agrees with the incoming transition whenever a branch merges on $\mathrm{joinZero}$ or $\mathrm{joinCmp}$, and every step maintains $\mathrm{sh} \in [0, W_{\max}]$ and $\mathrm{pos}_i \in [0, W_{\max}]$ whenever $a_1 = W$ and $0 \le a_i \le W_{\max}$.
+
+\subsection{Sharp weight-$M$ threshold $1/(M - 1)$ and the $n / \log n$ counter}
+
+\begin{theorem}[Sharp weight-$M$ threshold]
+For every integer $M \ge 2$, the exponent $r = 1/(M - 1)$ is realized at exact total weight $M$ by a strictly number-conserving reversible cellular automaton and also by a radius-$1$ reversible conservative cellular automaton. Combined with Corollary 2.5(2), $1/(M - 1)$ is the sharp minimum positive exponent at total weight $M$.
+
+\end{theorem}
+
+\begin{proof}
+For $M = 2$ ($r = 1$), take the $1$-track machine on $Q = \{\star\}$ with constant head velocity $+1$, identity scatter, stationary track $0$ at $0$, and initial head at $1$ (or track $0$ drifting from $0$ with head at $t + 1$): Theorem 4.1 gives both realizations at exact weight $2$. For $M \ge 3$, set $K = M - 1 \ge 2$ and $m = M - 3 \ge 0$, so the machine has track $0$ pinned at $0$, capacity track $1$ at $W$, and $m$ nested odometer tracks $2, \ldots, m + 1$ constrained to $\{0, \ldots, W\}$. In stage $s \ge 0$ (where $W = s + 3$), starting with all $m$ odometer tracks at $0$, a $6(m + 1)$-state reversible control machine increments the $m$-digit base-$W$ odometer through all $W^m$ tuples $(c_1, \ldots, c_m) \in \{0, \ldots, W - 1\}^m$, performing one origin-to- $W$ shuttle of length $\ge W$ (and $\le 9(m + 1) W$) at each tuple, then reversibly resets the odometer to $(0, \ldots, 0)$ (when $c_k$ hits $W$ via $\mathrm{cmp}(k + 1, 1)$) and executes $\mathrm{inc}(1)$ to advance $W = s + 3 \mapsto s + 4$. Thus stage $s$ maintains width in $[s + 3, s + 4]$ throughout and lasts $T_s$ steps with
+
+\begin{equation}
+(s + 3)^{M-2} \le T_s \le 2 \bigl(9(M - 2)\bigr)^{M-2} (s + 3)^{M-2}.
+\end{equation}
+
+Summing (17) over $0 \le s < S$ yields $\sum_{s=0}^{S-1} T_s = \Theta_M((S + 3)^{M-1})$, so at any time $t$ falling in stage $S$ one has $\mathrm{rtWidth}(\mathrm{st}_t) \in \{S + 3, S + 4\}$ and $t = \Theta_M((S + 3)^{M-1})$, i.e., $\mathrm{rtWidth}(\mathrm{st}_t) = \Theta_M(1 + t^{1/(M-1)})$. Hence $f_{1/(M-1)} \simeq \mathrm{rtWidth}$, and Theorem 4.1 produces a strictly number-conserving reversible cellular automaton of exact total weight $K + 1 = M$ together with a radius-$1$ reversible conservative cellular automaton.
+
+\end{proof}
+
+\begin{theorem}[Non-power-law $n / \log n$ reversible realization at weight 5]
+Define $g_{\mathrm{ll}}(n) = \lfloor 1 + (n + 2)/\log(n + 2) \rfloor$. Then:
+
+\begin{enumerate}
+\item $g_{\mathrm{ll}}$ is realized at exact total weight $5$ by a strictly number-conserving reversible cellular automaton and by a radius-$1$ reversible conservative cellular automaton.
+\item For every $r \in \mathbb{R}$, $f_r \not\simeq g_{\mathrm{ll}}$.
+\end{enumerate}
+
+\end{theorem}
+
+\begin{proof}
+(1) Take a $K = 4$-track reversible control machine with track $0$ at $0$, width track $1$ at $W_j = 2^j$ ($j \ge 2$), and an alternating pair of counter tracks $(2, 3)$ storing $(j, 0)$ when a parity bit $b = \mathrm{false}$ and $(0, j)$ when $b = \mathrm{true}$. In stage $j$, the machine transfers $j$ one unit at a time from the active counter track to the empty counter track; on each of the $j$ decrements it executes $\mathrm{bounce}(1)$ (taking $2 \cdot 2^j$ steps), and once the source counter hits $0$ it increments the destination counter to $j + 1$, executes $\mathrm{double}(1)$ to advance $W_j = 2^j \mapsto 2^{j+1}$, and flips $b \mapsto \neg b$. The exact duration of stage $j$ is
+
+\begin{equation}
+T_j = j \bigl(2 \cdot 2^j + 2 j + 5\bigr) + (2 j + 3) + \bigl(1 + 6 \cdot 2^j\bigr)
+= \Theta(j \cdot 2^j),
+\end{equation}
+
+so the cumulative time at the start of stage $J$ satisfies $2 \cdot (J - 1) 2^{J-1} \le \sum_{j=2}^{J-1} T_j \le 16 J \cdot 2^J$ for $J \ge 3$. For $t$ in stage $J$, we have $\log(t + 2) = \Theta(J)$ and $t / \log(t + 2) = \Theta(2^J)$, while the track width stays in $[2^J, 2^{J+1}]$. Hence $g_{\mathrm{ll}} \simeq \mathrm{rtWidth}$, and Theorem 4.1 gives both a unit-weight reversible realization of exact weight $K + 1 = 5$ and a radius-$1$ reversible conservative realization.
+
+\begin{enumerate}
+\item[(2)] Suppose $f_r \simeq g_{\mathrm{ll}}$ with constants $a, b \ge 1$. If $r \ge 1$, evaluate $f_r(n) \le a \, g_{\mathrm{ll}}(a n)$ at $n = 2^k$ with $k = 8 a^2$: then $n \le f_r(n)$ while $\log(a n + 2) \ge k \log 2 > 4 a^2$, forcing $n \le a(2 + (a n + 2)/(4 a^2)) < n$, contradiction. If $r < 1$, then $\lim_{n \to \infty} (b n)^r / (n / \log(n + 2)) = 0$, contradicting $g_{\mathrm{ll}}(n) \le b \, f_r(b n)$ for large $n$.
+\end{enumerate}
+
+\end{proof}
+
+Table 2 compares $g_{\mathrm{ll}}(n)$ with the transcendental power law $f_{r_L}(n)$ of (8) across representative horizons.
+
+\begin{table}[htbp]
+\centering
+\caption{Comparison of $g_{\mathrm{ll}}(n)$ with the Liouville power law $f_{r_L}(n)$.}
+{\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\hline
+Horizon $n$ & $0$ & $1$ & $10$ & $10^2$ & $10^3$ & $10^6$ & $10^9$ & $10^{12}$ \\
+\hline
+$g_{\mathrm{ll}}(n)$ & $3$ & $3$ & $5$ & $23$ & $146$ & $72383$ & $48254943$ & $36191206826$ \\
+$f_{r_L}(n) = \lfloor 1 + n^{r_L} \rfloor$ & $1$ & $2$ & $3$ & $5$ & $9$ & $76$ & $653$ & $5662$ \\
+\hline
+\end{tabular}}
+\end{table}
+
+\section{EXPSPACE Necessity, Closure Properties, and Space-Hierarchy Separation}
+
+\subsection{Uniform space-calibrated Turing compilation and EXPSPACE necessity}
+
+To construct explicit space-bounded Turing machines in Lean without tedious hand-wired transition tables, \leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean} develops an internal compositional class $\mathcal{M}_{\mathrm{sp}}$ of functions $F : \mathbb{N}^a \to \mathbb{N}$ computable with binary output length and workspace bounded linearly by the maximal output/input bit-length: every function in $\mathcal{M}_{\mathrm{sp}}$ whose inputs have values $\le 2^{O(S)}$ is compiled uniformly into a concrete \leandecl{Turing\allowbreak{}Machine} (never re-entering state $0$ and halting in the clean initial tape configuration for the output value) operating in space $O(S)$. In particular, if $F : \mathbb{N} \to \mathbb{N}$ runs in binary bit-space $O(2^m)$ on input $m$, then $m \mapsto F(m)$ is computed by a \leandecl{Turing\allowbreak{}Machine} in space $c \cdot 2^m$ for a constant $c$. The class $\mathcal{M}_{\mathrm{sp}}$ is closed under constants, projections, addition, truncated subtraction, multiplication, Euclidean division and remainder, $2^x$, binary $\lfloor \log_2 x \rfloor$, bounded search, and bounded-bit-length primitive recursion (\leandecl{List.\allowbreak{}foldl} over intervals of length $2^{O(S)}$ with accumulator bit-length $O(S)$).
+
+\begin{theorem}[EXPSPACE necessity]
+If $r \in [0, 1]$ is a realizable conservative cellular automaton exponent (\leandecl{Is\allowbreak{}Realizable\allowbreak{}Exponent r}), then $r$ is an EXPSPACE real (\leandecl{Is\allowbreak{}Exp\allowbreak{}Space\allowbreak{}Real r}). Moreover, no $r > 1$ is a realizable exponent.
+
+\end{theorem}
+
+\begin{proof}
+If $r > 1$ and $f_r \simeq G(\varphi, x)$ with constants $r_0, s_0 \ge 1$, Proposition 2.3(1) gives $n^r \le f_r(n) \le r_0 C (r_0 n + 1)$, impossible as $n \to \infty$. If $r = 0$ or $r = 1$, then $q_m = 0$ or $q_m = 2^m$ satisfies $|q_m - r \cdot 2^m| = 0 \le 1$ and is computed in space $O(2^m)$.
+
+Now assume $0 < r < 1$ and let $f_r \simeq G(\varphi, x)$ for a conservative cellular automaton $\varphi : A^{\mathbb{Z}} \to A^{\mathbb{Z}}$ of radius $R$ on an alphabet of size $K = |A| \ge 2$ (identifying $A \cong \{0, \ldots, K - 1\}$ with quiescent symbol $0$), with $\Sigma(x) = M \in \mathbb{N}$ and equivalence constants $r_0, s_0 \ge 1$. Since $r > 0$, we have $M \ge 1$ and $\mathrm{supp}(x) \neq \emptyset$. For every $W \in \mathbb{N}$, put $\nu(W) = \lfloor (r_0 W)^{1/r} \rfloor + 1$; then $\nu(W)^r \ge r_0 W$, so $r_0 W \le f_r(\nu(W)) \le r_0 G(r_0 \nu(W))$ and hence $G(r_0 \nu(W)) \ge W$. Thus the first-hitting time $H(W) = \min\{n \in \mathbb{N} : G(\varphi, x)(n) \ge W\}$ is well-defined and satisfies $H(W) \le r_0 \nu(W)$. Choose $D_1 \in \mathbb{N}$ strictly exceeding $\max\{r_0(r_0^{1/r} + 1),\ s_0(2 s_0)^{1/r},\ 4 s_0,\ 1/r\}$ and set $D = 2 D_1 + 8$ (using $D_1 < 2^{D_1}$). For every $j \ge D$, the upper bound gives $H(2^j) \le r_0(r_0^{1/r} + 1) 2^{j/r} < 2^{j/r + D_1} < 2^{D j}$, while the lower bound $2^j \le G(H(2^j)) \le s_0 f_r(s_0 H(2^j)) \le s_0((s_0 H(2^j))^r + 1)$ combined with $2^j \ge 2^D > 4 s_0$ gives $(s_0 H(2^j))^r \ge 2^j/(2 s_0)$ and therefore $H(2^j) \ge s_0^{-1}(2 s_0)^{-1/r} 2^{j/r} > 2^{j/r - D_1}$ (and in particular $H(2^j) \ge 1$, since $G(0) \le 2 s_0 < 2^j$). Writing $\mathrm{size}(n) = \lfloor \log_2 n \rfloor + 1$ for the binary bit-length of $n \ge 1$, we obtain $1 \le H(2^j) < 2^{D j}$ and
+
+\begin{equation}
+\bigl|\mathrm{size}(H(2^j)) - j / r\bigr| \le D \qquad \text{for all } j \ge D.
+\end{equation}
+
+Fix $C \in \mathbb{N}$ with $2^C \ge 4 D / r$ (so $2^C \ge 4 D > D$ since $0 < r < 1$). For each $m \in \mathbb{N}$, set $j_m = 2^{m + C} \ge D$, put $b_m = \mathrm{size}(H(2^{j_m})) \ge 1$, and form the rounded quotient
+
+\begin{equation}
+q_m = \left\lfloor \frac{2 j_m 2^m + b_m}{2 b_m} \right\rfloor \in \mathbb{N}.
+\end{equation}
+
+Since $(2 j_m 2^m + b_m)/(2 b_m) = j_m 2^m / b_m + 1/2$, we have $|q_m - j_m 2^m / b_m| \le 1/2$. Moreover, $j_m \ge 2^C \ge 2 D r$ implies $D \le j_m/(2 r)$, so (19) yields $b_m \ge j_m/r - D \ge j_m/(2 r)$; and $4 D r^2 \le 4 D \le 2^C$ gives $r \cdot 2^m D = (2^m \cdot 4 D r^2)/(4 r) \le j_m/(4 r) = \frac{1}{2}(j_m/(2 r)) \le b_m/2$. Hence
+
+\begin{equation}
+\bigl|q_m - r \cdot 2^m\bigr| \le \frac{1}{2} + \frac{r \cdot 2^m |j_m/r - b_m|}{b_m} \le
+\frac{1}{2} + \frac{r \cdot 2^m D}{b_m} \le 1
+\end{equation}
+
+for every $m \in \mathbb{N}$.
+
+It remains to compute $b_m = \mathrm{size}(H(2^{j_m}))$ in deterministic space $O(2^m)$. Write $z_{\min} = \min \mathrm{supp}(x)$ and $W_0 = W(x) + 1$, and set $y^{(t)}(n) = (\varphi^t(x))(n + z_{\min} - 1 - R t)$; then $\mathrm{supp}(y^{(t)}) \subseteq \{1, \ldots, W_0 + 2 R t\}$, $|\mathrm{supp}(y^{(t)})| \le M$, and $W(y^{(t)}) = G(\varphi, x)(t)$. Choosing a bit-width $L_m = O(D j_m) = O(2^m)$ with $B_m = 2^{L_m} > \max(W_0 + 2 R \cdot 2^{D j_m}, 2^{D j_m} + 1)$, we encode $y^{(t)}$ as a sparse packed list of at most $M$ pairs $(p_s, a_s) \in [1, B_m) \times [1, K)$ in $O(M L_m) = O(2^m)$ bits. To advance from $y^{(t)}$ to $y^{(t+1)}$ without storing quiescent cells, observe that every nonzero site $z$ of $y^{(t+1)}$ lies in $\{p_s + d : 0 \le s < |y^{(t)}|,\ 0 \le d \le 2 R\}$; for each candidate $z$, we reconstruct its $(2 R + 1)$-cell window in $y^{(t)}$ by scanning the at most $M$ stored pairs, look up the local rule in the fixed finite table of size $K^{2 R + 1}$, and insert $(z, a)$ if $a \neq 0$ (deduplicating coordinates). Iterating this step $2^{D j_m}$ times while incrementing a counter $n$ only as long as the sparse width $W(y^{(n)})$ is strictly below $2^{j_m}$ terminates with $n = \min(2^{D j_m}, H(2^{j_m})) = H(2^{j_m})$ in space $O(D j_m) = O(2^m)$, after which taking $b_m = \mathrm{size}(n)$ and evaluating (20) in $\mathcal{M}_{\mathrm{sp}}$ yields a concrete \leandecl{Turing\allowbreak{}Machine} computing $q_m$ in space $c \cdot 2^m$.
+
+\end{proof}
+
+\subsection{Inverse-slope preparation for EXPSPACE reals}
+
+For the sufficiency direction (Section 6), our stage-$j$ transducer needs an approximation $b_j$ to $j / r$ in space $O(j)$ on input $j$.
+
+\begin{lemma}[Inverse-slope machine in linear space]
+Let $r \in (0, 1)$ be an EXPSPACE real. Then there exist a deterministic Turing machine $M_*$ and an integer $c \ge 1$ such that $M_*.\mathrm{trans}(q, a)_1 \neq 0$ for all $q, a$, and for every integer $j \ge 1$ there exist $b, T \in \mathbb{N}$ such that $(M_*.\mathrm{step})^T(\mathrm{init}(M_*, j)) = (1, 0, \mathrm{initTape}(M_*, b))$, the head of $M_*$ stays in $\{0, \ldots, c \cdot j\}$ for all $0 \le t \le T$, and $|b - j / r| \le 2$.
+
+\end{lemma}
+
+\begin{proof}
+Let $(M_0, c_0)$ witness \leandecl{Is\allowbreak{}Exp\allowbreak{}Space\allowbreak{}Real r}, and choose $k_0 \in \mathbb{N}$ with $2^{k_0} \ge 4 / r^2$ (so $r \cdot 2^m \ge 4 / r > 4$ whenever $m \ge k_0$). Given $j \ge 1$, set $m(j) = \lfloor \log_2 j \rfloor + k_0 + 2$, so that $2^{m(j)} \in [2^{k_0+1} j, 2^{k_0+2} j]$; in particular $2^{m(j)} = \Theta(j)$. On input $j$, $M_*$ computes $m = m(j)$, simulates $M_0$ on input $m$ in space $c_0 \cdot 2^m = O(j)$ to obtain $q_m \in \mathbb{N}$ with $|q_m - r \cdot 2^m| \le 1$, outputs $b = \lfloor j \cdot 2^m / q_m \rfloor$, erases its auxiliary work tracks, returns its head to $0$, and enters state $1$ (with any transition into state $0$ redirected to an identical non-initial copy of state $0$). Because $q_m \ge r \cdot 2^m - 1 \ge \frac{1}{2} r \cdot 2^m$ and $2^m \ge (4 / r^2) j$, we have
+
+\begin{equation}
+\left|\frac{j \cdot 2^m}{q_m} - \frac{j}{r}\right|
+= \frac{j \, |r \cdot 2^m - q_m|}{r \, q_m}
+\le \frac{j}{r \cdot \frac{1}{2} r \cdot 2^m}
+= \frac{2 j}{r^2 \cdot 2^m} \le \frac{1}{2},
+\end{equation}
+
+and taking the floor adds less than $1$, giving $|b - j / r| < 3/2 \le 2$, while all workspace (including $j \cdot 2^m$ of bit-length $O(\log j)$ and the $M_0$-simulation tape of size $c_0 \cdot 2^m = O(j)$) is bounded by $c \cdot j$ for a fixed $c \ge 1$.
+
+\end{proof}
+
+\subsection{Rational, algebraic, and transcendental Liouville EXPSPACE reals}
+
+\begin{proposition}[Rationals and real algebraics lie in EXPSPACE]
+Every rational $q \in \mathbb{Q} \cap [0, 1]$ and every real algebraic number $r \in [0, 1]$ algebraic over $\mathbb{Q}$ satisfies \leandecl{Is\allowbreak{}Exp\allowbreak{}Space\allowbreak{}Real}.
+
+\end{proposition}
+
+\begin{proof}
+For $q = u / v$ with $u, v \in \mathbb{N}$, $v \ge 1$, $u \le v$, the integer $q_m = \lfloor u \cdot 2^m / v \rfloor$ has bit-length $\le m + 1$, satisfies $|q_m - (u/v) \cdot 2^m| < 1 \le 1$, and is computed in binary bit-space $O(m) \subseteq O(2^m)$.
+
+Now let $r \in [0, 1] \setminus \mathbb{Q}$ be algebraic over $\mathbb{Q}$. Clearing denominators in its minimal polynomial over $\mathbb{Q}$ produces a primitive squarefree polynomial $P(X) = \sum_{i=0}^d a_i X^i \in \mathbb{Z}[X]$ of degree $d \ge 2$ with $P(r) = 0$ and $P'(r) \neq 0$ (since $P$ is irreducible in characteristic $0$). Choose $m_0 \in \mathbb{N}$ large enough that the closed interval $I_0 = [a_0 / 2^{m_0}, (a_0 + 1)/2^{m_0}]$ containing $r$ (where $a_0 = \lfloor r \cdot 2^{m_0} \rfloor$) contains no other root of $P$ and no root of $P'$; replacing $P$ by $-P$ if needed, $P$ is strictly increasing on $I_0$, with $P(x) \le 0 \iff x \le r$ for all $x \in I_0$. Moreover, since $r \notin \mathbb{Q}$, $P$ never vanishes at any dyadic rational $(2 a + 1)/2^{s+1} \in I_0$. Starting from $a_{m_0} = a_0$, define recursively for $s \ge m_0$:
+
+\begin{equation}
+a_{s+1} = \begin{cases}
+2 a_s + 1 & \text{if } 2^{d(s+1)} P\bigl((2 a_s + 1)/2^{s+1}\bigr) \le 0, \\
+2 a_s & \text{otherwise.}
+\end{cases}
+\end{equation}
+
+By induction $a_s = \lfloor r \cdot 2^s \rfloor$ for all $s \ge m_0$ (for $m < m_0$ we store the finite table $\lfloor r \cdot 2^m \rfloor$). Evaluating the exact integer $2^{d(s+1)} P((2 a_s + 1)/2^{s+1}) = \sum_{i=0}^d a_i (2 a_s + 1)^i 2^{(d-i)(s+1)}$ (split into positive and negative coefficient sums in $\mathbb{N}$) for $s < m$ requires only $O(d m)$ bits of integer arithmetic and $m - m_0$ bisection steps, hence runs in space $O(m) \subseteq O(2^m)$ and satisfies $|a_m - r \cdot 2^m| \le 1$.
+
+\end{proof}
+
+\begin{proposition}[Explicit transcendental Liouville EXPSPACE real]
+The Liouville number $r_L = \sum_{k=1}^{\infty} 4^{-k!}$ satisfies $r_L \in (0, 1)$, is transcendental over $\mathbb{Q}$, and satisfies \leandecl{Is\allowbreak{}Exp\allowbreak{}Space\allowbreak{}Real} for $r_L$.
+
+\end{proposition}
+
+\begin{proof}
+By Liouville's theorem (for integer base $4 \ge 2$), $r_L$ is transcendental over $\mathbb{Q}$. Termwise comparison $4^{-k!} \le 4^{-k}$ for $k \ge 1$ gives $0 < 1/4 < r_L \le \sum_{k=1}^{\infty} 4^{-k} = 1/3 < 1$ (specifically, $r_L = 1/4 + 1/16 + 1/4096 + 4^{-24} + 4^{-120} + \ldots$, where the first four partial sums are $S_1 = 1/4$, $S_2 = 5/16$, $S_3 = 1281/4096 = 0.312744140625$, and $S_4 = 88029649698817 / 281474976710656$, with remainder $\sum_{k \ge 5} 4^{-k!} < (4/3) \cdot 4^{-120} < 10^{-72}$). Given $m \in \mathbb{N}$, define the binary numerator
+
+\begin{equation}
+q_m = \sum_{\substack{k \ge 1 \\ 2 \cdot k! \le m}} 2^{m - 2 \cdot k!} \in \mathbb{N}.
+\end{equation}
+
+Since $4^{-k!} \cdot 2^m = 2^{m - 2 \cdot k!}$, the tail equals
+
+\begin{equation}
+r_L \cdot 2^m - q_m = \sum_{\substack{k \ge 1 \\ 2 \cdot k! > m}} 2^{m - 2 \cdot k!}
+\le \sum_{t=1}^{\infty} 2^{-t} = 1,
+\end{equation}
+
+because the exponents $2 \cdot k! - m$ for $k \ge 1$ with $2 \cdot k! > m$ are strictly increasing positive integers (hence the $t$-th term is at most $2^{-t}$). Thus $0 \le r_L \cdot 2^m - q_m \le 1$. Computing $q_m$ loops over $1 \le k \le m$, maintaining $k!$ truncated once $2 \cdot k! > m$ and accumulating an integer $q_m < 2^m$ of at most $m$ bits, which executes in space $O(m) \subseteq O(2^m)$ (indeed even in polynomial time in $m$).
+
+\end{proof}
+
+Table 3 displays the first ten inverse-slope stage parameters $\lfloor j / r \rfloor$ for the irrational algebraic exponent $1/\sqrt{2} = 0.7071067811865475\ldots$ and the transcendental exponent $r_L$.
+
+\begin{table}[htbp]
+\centering
+\caption{First ten inverse-slope stage parameters $\lfloor j / r \rfloor$ for $r = 1/\sqrt{2}$ and $r = r_L$.}
+{\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lrrrrrrrrrr@{}}
+\hline
+Stage $j$ & $1$ & $2$ & $3$ & $4$ & $5$ & $6$ & $7$ & $8$ & $9$ & $10$ \\
+\hline
+$\lfloor j \sqrt{2} \rfloor$ & $1$ & $2$ & $4$ & $5$ & $7$ & $8$ & $9$ & $11$ & $12$ & $14$ \\
+$\lfloor j / r_L \rfloor$ & $3$ & $6$ & $9$ & $12$ & $15$ & $19$ & $22$ & $25$ & $28$ & $31$ \\
+\hline
+\end{tabular}}
+\end{table}
+
+\subsection{Space-hierarchy diagonalization: a computable non-realizable exponent}
+
+\begin{theorem}[Computable real outside EXPSPACE~\cite{hartmanis1965}]
+There exists a real number $r_{\mathrm{diag}} \in (0, 1)$ such that \leandecl{Is\allowbreak{}Computable\allowbreak{}Real} holds for $r_{\mathrm{diag}}$ while \leandecl{Is\allowbreak{}Exp\allowbreak{}Space\allowbreak{}Real} fails for $r_{\mathrm{diag}}$.
+
+\end{theorem}
+
+\begin{proof}
+Using the explicit bijection $\pi(a, b) = 2^a (2 b + 1) - 1 : \mathbb{N}^2 \to \mathbb{N}$ with inverses $\pi_1(n) = v_2(n + 1)$ and $\pi_2(n) = \lfloor ((n + 1)/2^{\pi_1(n)})/2 \rfloor$, every index $e \in \mathbb{N}$ encodes a quadruple $(c_e, n_e, s_e, \tau_e)$ representing a space multiplier $c_e \in \mathbb{N}$ and a deterministic Turing machine $M_e$ with $n_e + 2$ states, $s_e + 4$ symbols, and transition table code $\tau_e$, and every pair $(M, c)$ occurs for at least one $e \in \mathbb{N}$. A space-$S$ machine $M_e$ has exactly $B_e(S) = (n_e + 2)(S + 1)(s_e + 4)^{S+1}$ configurations with head in $\{0, \ldots, S\}$; by pigeonhole, $M_e$ halts on input $m$ within head bound $S$ if and only if it does so within $B_e(S)$ steps. Thus a universal simulator decides whether $M_e$ halts on input $m_e = 4 e + 5$ in space $S_e = c_e \cdot 2^{m_e}$ (and if so extracts its decoded output $q_e$) in finite, computable workspace (bounded by $O(S_e \log(s_e + 4) + \log B_e(S_e))$).
+
+Define a sequence of diagonal bits $d_e \in \{0, 1\}$ recursively for $e = 0, 1, 2, \ldots$ as follows. Having fixed $d_0, \ldots, d_{e-1}$, set $m_e = 4 e + 5$, $S_e = c_e \cdot 2^{m_e}$, and the scaled partial sum $P_e = \sum_{i=0}^{e-1} d_i \cdot 2^{m_e - (4 i + 3)} \in \mathbb{N}$, and put
+
+\begin{equation}
+d_e = \begin{cases}
+0 & \text{if } M_e \text{ halts on } m_e \text{ in space } S_e \text{ with output } q_e \ge P_e + 2,
+\\
+1 & \text{otherwise.}
+\end{cases}
+\end{equation}
+
+Set
+
+\begin{equation}
+r_{\mathrm{diag}} = \sum_{e=0}^{\infty} \frac{d_e}{2^{4 e + 3}}.
+\end{equation}
+
+The series is majorized by $\frac{1}{8} \sum_{e=0}^{\infty} 16^{-e} = \frac{2}{15}$, so it converges to a real in $[0, 2/15] \subset [0, 1]$, with tail bound
+
+\begin{equation}
+0 \le \sum_{k=e+1}^{\infty} \frac{d_k}{2^{4 k + 3}} \le \frac{2}{15 \cdot 2^{4(e+1)}}.
+\end{equation}
+
+To verify \leandecl{Is\allowbreak{}Computable\allowbreak{}Real}, given $m \in \mathbb{N}$, our machine computes $d_0, \ldots, d_{m-1}$ by running the finite universal simulator for each $e < m$ and outputs $Q_m = \sum_{i < m,\, 4 i + 3 \le m} d_i \cdot 2^{m - (4 i + 3)}$; the omitted terms all have $4 i + 3 > m$, contributing at most $\sum_{t=1}^{\infty} 2^{-t} = 1$, so $|Q_m - r_{\mathrm{diag}} \cdot 2^m| \le 1$.
+
+Suppose for contradiction that \leandecl{Is\allowbreak{}Exp\allowbreak{}Space\allowbreak{}Real} held for $r_{\mathrm{diag}}$ via $(M, c)$, and pick $e \in \mathbb{N}$ encoding $(c, M)$. Then on input $m_e = 4 e + 5$, $M_e = M$ halts in space $S_e = c \cdot 2^{m_e}$ with an output $q_e \in \mathbb{N}$ satisfying $|q_e - r_{\mathrm{diag}} \cdot 2^{m_e}| \le 1$. On the other hand, multiplying (27) and (28) by $2^{m_e} = 2^{4 e + 5}$ yields
+
+\begin{equation}
+r_{\mathrm{diag}} \cdot 2^{m_e} = P_e + 4 d_e + \varepsilon_e, \qquad
+0 \le \varepsilon_e \le \frac{2}{15} \cdot 2 = \frac{4}{15}.
+\end{equation}
+
+If $q_e \ge P_e + 2$, then $d_e = 0$ by (26), so $q_e - r_{\mathrm{diag}} \cdot 2^{m_e} \ge 2 - 4/15 = 26/15 > 1$, contradiction. If $q_e \le P_e + 1$, then $d_e = 1$ by (26), so $r_{\mathrm{diag}} \cdot 2^{m_e} - q_e \ge (P_e + 4) - (P_e + 1) = 3 > 1$, contradiction. Thus $r_{\mathrm{diag}}$ is not an EXPSPACE real; since $0$ and $1$ are rational and therefore EXPSPACE reals by Proposition 5.3, we also have $0 < r_{\mathrm{diag}} < 1$.
+
+\end{proof}
+
+\section{Reversible Conservative Realization of All EXPSPACE Exponents}
+
+\subsection{Compositional reversible register transducers and track architecture}
+
+Fix $r \in (0, 1)$ with \leandecl{Is\allowbreak{}Exp\allowbreak{}Space\allowbreak{}Real r} (the endpoints $r = 0$ and $r = 1$ are already covered by Proposition 5.3 and trivial weight-$2$ automata), and let $(M_*, c)$ with $c \ge 1$ be the linear-space inverse-slope Turing machine furnished by Lemma 5.2, so that on every input $j \ge 1$, $M_*$ computes an integer $b_j$ with $|b_j - j / r| \le 2$ in space $c \cdot j$ without entering state $0$. Choose $\beta \ge 2$ with $A_* = M_*.\mathrm{numSyms} + 4 \le 2^{\beta}$ and fix the odometer digit count
+
+\begin{equation}
+p = \lceil 1 / r \rceil + 2 \ge 3.
+\end{equation}
+
+Our reversible register machine works over $K = 10 + p$ tracks (\leandecl{Fin (10 + p)}):
+
+\begin{itemize}
+\item track $0$: stationary origin wall ($\mathrm{pos}_0 = 0$);
+\item track $1$ ($t_W$): stage width and capacity register $W_j = 2^{q j}$;
+\item track $2$ ($t_J$): stage index register $j$;
+\item track $3$ ($t_B$): target exponent register $b_j$ (zero at stage entry and exit);
+\item tracks $4, 5$ ($t_{H\mathrm{lo}}, t_{H\mathrm{hi}}$): Turing head distances $h$ and $c j - h$ (reused as sub-block phase during delay when both are $0$);
+\item tracks $6, 7$ ($t_L, t_R$): left and right base-$2^{\beta}$ Turing tape stacks;
+\item track $8$ ($t_N$): Lange--McKenzie--Tapp Euler-tour step counter $N$;
+\item track $9$ ($t_{\mathrm{Tmp}}$): zero-restored auxiliary scratch track;
+\item tracks $10, \ldots, 10 + p - 1$ ($t_{\mathrm{Dig}}(0), \ldots, t_{\mathrm{Dig}}(p - 1)$): $p$-digit base-$W_j$ delay countdown odometer (all zero at stage entry and exit).
+\end{itemize}
+
+To compose large reversible register programs modularly without manual state-graph surgery, we define a typed \emph{reversible transducer} $\mathcal{R}(K; \alpha, \beta)$ consisting of a finite control type $\mathrm{PC}$, injective entry and exit embeddings $\mathrm{entry} : \alpha \hookrightarrow \mathrm{PC}$ and $\mathrm{out} : \beta \hookrightarrow \mathrm{PC}$, and internal deterministic step and unique-predecessor functions over the nine primitive instructions. A transducer is \emph{clean} if no internal transition targets any entry state $\mathrm{entry}(a)$. Clean transducers compose under sequential composition composition, finite-parameter dispatch and Boolean branching, finite bijective state relabeling, fixed iteration, reversible do-while loops over $\alpha \sqcup \sigma \to \sigma \sqcup \beta$ (looping cleanly on $\sigma$ and exiting on $\beta$), and closed top-level cycling closure (connecting $\mathrm{out}(\star)$ back to $\mathrm{entry}(\star)$ to yield a finite $(10 + p)$-track register controller, hence a reversible track machine by Section 4.2). A uniform Hoare triple $\mathrm{Run}(\mathcal{R}, W; a, u_1 \leadsto b, u_2; T_{\mathrm{lo}}, T_{\mathrm{hi}})$ asserts that $R$ is clean and that from every register assignment $u_1$ with $u_1(0) = 0$, $u_1(1) = W \ge 1$, and $u_1(i) \le W$ for all $i$, $R$ carries $(a, u_1)$ to $(b, u_2)$ preserving $u_2(i) \le W$ in $T \in [T_{\mathrm{lo}}, T_{\mathrm{hi}}]$ exact track-machine steps while never letting the head or any marker exceed $W$.
+
+Two fundamental reversible arithmetic subroutines operate without overflowing $W$:
+
+\begin{itemize}
+\item \emph{Capacity-safe bit and symbol push/pop:} popping a $\beta$-bit symbol $a = x \bmod 2^{\beta}$ from register $s$ repeats $\mathrm{div2}(s)$ a total of $\beta$ times (with a clean zero-guard when $x = 0$), finishing in $\le 18(\beta + 1)$ steps; pushing a bit $b \in \{0, 1\}$ onto $x$ to form $2 x + b \le W$ (even when $2 x$ works near $W$ and $x = 0$) transfers $x$ to scratch $t_{\mathrm{Tmp}}$, sets $s \leftarrow b$, and increments $s$ twice per decrement of $t_{\mathrm{Tmp}}$ (returning $t_{\mathrm{Tmp}}$ to $0$), so pushing a $\beta$-bit symbol onto $x$ with $x \cdot 2^{\beta} + a \le W$ runs in $\le 125(\beta + 1)(x \cdot 2^{\beta} + a + 2)$ steps.
+\item \emph{Exact power-of-two fill and clear:} whenever $W = 2^m \ge 1$, given a track $i$ with $u(i) = 0$, the fill transducer increments $i$ to $1$ and repeatedly doubles $i$ until $\mathrm{cmp}(i, t_W)$ detects $u(i) = W$, then executes $\mathrm{dec}(i)$ to leave $u(i) = W - 1$ cleanly in $\le 72 W + 40$ steps; inversely, the clear transducer increments $i$ from $W - 1$ to $W$, repeatedly halves $i$ (asserting even parity until $u(i) = 1$), and decrements $i$ to $0$ in $\le 60 W + 40$ steps.
+\end{itemize}
+
+\subsection{Reversible in-place loading and uncomputation of $b_j$}
+
+For a configuration $c = (q, h, \mathrm{tp}) \in \mathrm{FinCfg}(M_*, S)$ ($S = c \cdot j$), we represent $c$ on tracks $(t_{H\mathrm{lo}}, t_{H\mathrm{hi}}, t_L, t_R)$ by $u(t_{H\mathrm{lo}}) = h$, $u(t_{H\mathrm{hi}}) = S - h$,
+
+\begin{equation}
+u(t_L) = \sum_{i=0}^{h-1} \mathrm{tp}(i) \, 2^{\beta(h - 1 - i)}, \qquad
+u(t_R) = \sum_{i=h}^{S} \mathrm{tp}(i) \, 2^{\beta(i - h)},
+\end{equation}
+
+both strictly less than $2^{\beta(S + 1)}$ (since $\mathrm{tp}(i) < A_* \le 2^{\beta}$), while the pair $(q, k) \in \mathrm{Fin}(Q_*) \times \mathrm{Fin}(D_* + 1)$ resides in finite transducer control. Note that trailing blank symbols $\mathrm{tp}(i) = 0$ vanish automatically in $u(t_R)$, so for the initial tape $\mathrm{initTape}(M_*, x)$ (with $x < 2^S$) one has $u(t_L) = 0$ and $u(t_R) = \mathrm{encBits}_{\beta}(x) \cdot 2^{\beta} + 3$, where $\mathrm{encBits}_{\beta}(x)$ packs the $\{1, 2\}$-valued binary bits of $x$ in base $2^{\beta}$.
+
+By Theorem 3.2(3), a single forward or backward Euler-tour step operates purely locally in five reversible phases: (i) pop $\min(h, 2)$, $\min(S - h, 2)$, up to two symbols of $t_L$, and up to three symbols of $t_R$ into a finite $5$-cell window $w$ in control; (ii) apply the local window bijection $w \mapsto o = \mathrm{lmtWinOp}(w)$; (iii) push the updated $5$-cell window back onto $t_L, t_R$ and restore $(h, S - h)$; (iv) shift the head by $\mathrm{sh} - 1 \in \{-1, 0, +1\}$ by moving one symbol between $t_L$ and $t_R$ and incrementing/decrementing $(t_{H\mathrm{lo}}, t_{H\mathrm{hi}})$; and (v) uncompute the residual shift value $\mathrm{sh} \in \mathrm{Fin}(3)$ by peeking at the post-step window $w_1$ and cancelling $\mathrm{sh} = \mathrm{lmtPrevSh}(w_1)$. Wrapping the single-step transducer in a reversible loop guarded by the terminal predicate ($q = 1$ and $\mathrm{lmtNext} = \mathrm{none}$ in the forward direction, keeping an explicit step count in $t_N$, and counting $t_N$ back down to $0$ in the reverse direction) runs the entire $N$-step Euler tour in $\le 4260(N + 1)(\beta + 1)(V + 2)$ steps whenever $2^{\beta(S + 1)} \le V \le W$ and $N \le W$.
+
+\begin{lemma}[Clean reversible load and unload of $b_j$]
+For each $\mathrm{sub} \in \{\mathrm{false}, \mathrm{true}\}$ there exists a clean transducer $R_{\mathrm{load}}(\mathrm{sub})$ such that whenever $j, b_j < 2^{c j}$, $2 Q_* (c j + 1) A_*^{c j + 1} \le N_{\max} \le W$, and $2^{\beta(c j + 2)} \le V \le W$, on any register vector $u$ with $u(t_J) = j$, $u(t_B) = b_j \cdot \mathbf{1}_{\mathrm{sub}}$, and $u(t_{H\mathrm{lo}}) = u(t_{H\mathrm{hi}}) = u(t_L) = u(t_R) = u(t_N) = u(t_{\mathrm{Tmp}}) = 0$, $R_{\mathrm{load}}(\mathrm{sub})$ leaves every register unchanged except setting $u(t_B) \leftarrow b_j \cdot \mathbf{1}_{\neg \mathrm{sub}}$, in at most $10200 (N_{\max} + c j + 3)(\beta + 2)(V + 2)$ steps.
+
+\end{lemma}
+
+\begin{proof}
+Following Bennett's compute--copy--uncompute paradigm~\cite{bennett1973} on top of the zero-garbage Lange--McKenzie--Tapp runner: (1) add $c \cdot j$ into $t_{H\mathrm{hi}}$; (2) split the binary bits of $j$ onto $t_L$, reverse-transfer them onto $t_R$ as $\mathrm{encBits}_{\beta}(j)$ while restoring $t_J = j$, and push the endmarker $3$ to prepare $c_I$; (3) run the Euler-tour loop forward to $(c_H, \mathrm{lmtLast}(c_H))$ with $t_N = N$ and $t_R = \mathrm{encBits}_{\beta}(b_j) \cdot 2^{\beta} + 3$; (4) pop $3$, transfer the bit-stack of $b_j$ to $t_L$ and back to $t_R$ while either building $b_j$ into $t_B$ (when $\mathrm{sub} = \mathrm{false}$) or dividing $t_B = b_j$ cleanly down to $0$ (when $\mathrm{sub} = \mathrm{true}$), and push $3$ back; (5) run the Euler-tour loop backward to return to $(c_I, 0)$ with $t_N = 0$; and (6) pop $3$, reverse-uncompute $\mathrm{encBits}_{\beta}(j)$ back against $t_J = j$, and subtract $c \cdot j$ from $t_{H\mathrm{hi}}$. Theorem 3.2(2) guarantees $1 \le N \le N_{\max}$, and summing the five forward, four middle, and five reverse time bounds gives $(4760 + 560 + 4760 + 2)(N_{\max} + c j + 3) (\beta + 2)(V + 2) \le 10200 (N_{\max} + c j + 3)(\beta + 2)(V + 2)$.
+
+\end{proof}
+
+\subsection{Exact reversible stage delay of duration $\Theta(2^{q b_j})$}
+
+Once $u(t_B) = b_j$ is loaded (with $j + 1 \le b_j < (p + 1) j$), write $e = b_j - j \in [1, p j)$, $d = \lfloor e / j \rfloor \in \{0, \ldots, p - 1\}$, and $\mathrm{rem} = e \bmod j \in \{0, \ldots, j - 1\}$, so that
+
+\begin{equation}
+2^{q e} = R \cdot W_j^d, \qquad R = 2^{q \cdot \mathrm{rem}} \in [1, W_j), \qquad
+W_j = 2^{q j}.
+\end{equation}
+
+\begin{lemma}[Clean reversible exponential delay]
+For any integers $p, q \ge 1$, there exists a clean transducer $R_{\mathrm{delay}}(p, q)$ such that whenever $j \ge 1$, $j + 1 \le b < (p + 1) j$, and $(p + 1) j \le W = 2^{q j}$, on any register vector $u$ with $u(t_J) = j$, $u(t_B) = b$, and $t_{H\mathrm{lo}}, t_{H\mathrm{hi}}, t_{\mathrm{Tmp}}$ and all $p$ digit tracks $t_{\mathrm{Dig}}(i)$ equal to $0$, $R_{\mathrm{delay}}(p, q)$ preserves $u$ identically and runs for $T_2$ steps with
+
+\begin{equation}
+2^{q b} \le T_2 \le (440 p + 680) \, 2^{q b}.
+\end{equation}
+
+\end{lemma}
+
+\begin{proof}
+First subtract $j$ from $t_B$ to obtain $e = b - j$, and increment $t_{H\mathrm{lo}}$ to $1 = 2^{q \cdot 0}$. Starting with finite control index $d = 0 \in \mathrm{Fin}(p)$, drain $e$ units from $t_B$ into $t_{\mathrm{Tmp}}$; at each unit, multiply $t_{H\mathrm{lo}}$ by $2^q$ via $q$ repetitions of doubling, test $\mathrm{cmp}(t_{H\mathrm{lo}}, t_W)$, and whenever $t_{H\mathrm{lo}}$ reaches $W = 2^{q j}$, reset $t_{H\mathrm{lo}}$ cleanly to $1$ (by decrementing, running the power-of-two clear, and incrementing) and increment $d \mapsto (d + 1) \bmod p$ (no Euclidean division register needed.). After $e$ steps, $d = \lfloor e / j \rfloor$ and $u(t_{H\mathrm{lo}}) = R = 2^{q \cdot \mathrm{rem}} < W$. Next copy $R$ into digit track $t_{\mathrm{Dig}}(d)$ (leaving all other digit tracks $0$), so the $p$-digit base-$W$ value is $\sum_{i=0}^{p-1} u(t_{\mathrm{Dig}}(i)) W^i = R \cdot W^d = 2^{q e}$. A reversible countdown loop then decrements this $p$-digit base-$W$ number by $1$ per iteration (using the power-of-two fill transducer to refill any borrowed zero digit to $W - 1$, and merging loop entry cleanly via $\mathrm{joinCmp}(t_{\mathrm{Dig}}(d), t_{H\mathrm{lo}})$ since equality holds only at the initial value $R \cdot W^d$), executing $\mathrm{bounce}(t_W)$ of \emph{exact} duration $2 W = 2 \cdot 2^{q j}$ on every successful borrow and exiting when the number reaches $0$ after $N = 2^{q e}$ iterations. Each iteration takes at least $2 W$ and at most $2 W + 176 p + 35 \le (176 p + 40) W$ steps, so the loop duration lies in $[2 \cdot 2^{q b}, (176 p + 40) \cdot 2^{q b}]$ since $W \cdot 2^{q e} = 2^{q(j + e)} = 2^{q b}$. Finally, uncompute $(d, R)$ back to $(0, 1)$ by running the inverse drain from $t_{\mathrm{Tmp}}$ back to $t_B$ (using the power-of-two fill transducer when wrapping down from $1$ to $2^{q(j-1)}$), decrement $t_{H\mathrm{lo}}$ to $0$, and add $j$ back to $t_B$. The auxiliary setup and teardown cost $O(e q + R) \le 400 \cdot 2^{q b}$, yielding (33).
+
+\end{proof}
+
+\subsection{Parameter calibration, stage assembly, and proofs of Theorems 1.2 and 1.3}
+
+\begin{theorem}[Reversible unit-weight and radius-1 realization of EXPSPACE exponents]
+Every $r \in [0, 1]$ satisfying \leandecl{Is\allowbreak{}Exp\allowbreak{}Space\allowbreak{}Real r} lies in both $\mathcal{E}_{\mathrm{unit}}$ and $\mathcal{E}_{\mathrm{rad1}}$.
+
+\end{theorem}
+
+\begin{proof}
+For $r = 0$, the stationary $1$-track machine with marker at $1$ has constant width $1 \simeq f_0$; for $r = 1$, the weight-$2$ machine of Theorem 4.2 gives width $t + 1 = f_1(t)$. Now let $0 < r < 1$, with $(M_*, c)$, $\beta \ge 2$, and $p = \lceil 1/r \rceil + 2$ as in Section 6.1. Choose a linear exponent constant $c_{\ell} = \lceil \log_2(Q_* + 2) \rceil + 4 + (\beta + 4)(3 c + 4)$, so that for every $j \ge 1$ both $N_{\max}(j) = 2 Q_* (c j + 1) A_*^{c j + 1} \le 2^{c_{\ell} j}$ and $V(j) = 2^{\beta(c j + 2)} \le 2^{c_{\ell} j}$. Since $\delta = 1/r - 1 > 0$, fix integers
+
+\begin{equation}
+q = \max\Bigl(\lceil (6 c_{\ell} + 8)/\delta \rceil,\ 4 c_{\ell} + 8\Bigr) \ge 8, \qquad
+j_0 = \lceil 6 / \delta \rceil + p + c + 64000(\beta + 2) + 32.
+\end{equation}
+
+Compose the single closed stage transducer
+
+\begin{equation}
+R_{\mathrm{stage}} = R_{\mathrm{load}}(\mathrm{false}) \mathbin{;} R_{\mathrm{delay}}(p, q)
+\mathbin{;} R_{\mathrm{load}}(\mathrm{true}) \mathbin{;} \mathrm{inc}(t_J) \mathbin{;}
+\mathrm{rep}_q\bigl(\mathrm{double}(t_W)\bigr),
+\end{equation}
+
+and close its exit back to its entry to form a reversible $(10 + p)$-track specification $S_r$. For each $j \ge j_0$, let $\mathrm{st}_j$ be the canonical entry configuration with $u(t_W) = 2^{q j}$, $u(t_J) = j$, and all other tracks at $0$. Since $|b_j - j / r| \le 2$ and $\delta j \ge 6$, we have $j + 4 \le b_j < (p + 1) j$, $b_j, j < 2^{c j}$, $(p + 1) j \le 2^{q j}$, $2^{c_{\ell} j} \le 2^{q j}$, and
+
+\begin{equation}
+q (b_j - j) \ge q (\delta j - 2) \ge \frac{1}{2} q \delta j \ge (3 c_{\ell} + 4) j.
+\end{equation}
+
+Therefore the load and unload durations $T_1, T_3$ from Lemma 6.1 each satisfy
+
+\begin{equation}
+T_i \le 10200 \bigl(2^{c_{\ell} j} + c j + 3\bigr)(\beta + 2)\bigl(2^{c_{\ell} j} + 2\bigr)
+\le 61200(\beta + 2) \, 2^{2 c_{\ell} j} \le 2^{(3 c_{\ell} + 4) j} \le 2^{q(b_j - j)}
+\le 2^{q b_j},
+\end{equation}
+
+while $T_4 = 2 j + 5 \le 2^{q b_j}$ and the $q$-fold doubling of $t_W$ from $2^{q j}$ to $2^{q(j+1)}$ maintains width in $[2^{q j}, 2^{q(j+1)}]$ and takes $T_5 \le 7 q \cdot 2^{q(j+1)} + 1 \le 20 \cdot 2^{q b_j}$. Combining (37) with Lemma 6.2 and $|b_j - j / r| \le 2$, stage $j$ carries $\mathrm{st}_j$ cleanly to $\mathrm{st}_{j+1}$ with track width bounded in $[2^{q j}, 2^{q(j+1)}]$ at every intermediate step and total duration $T^{(j)} = T_1 + T_2 + T_3 + T_4 + T_5$ obeying
+
+\begin{equation}
+2^{q(j/r - 2)} \le 2^{q b_j} \le T^{(j)} \le C_s \, 2^{q(j/r + 2)}, \qquad
+C_s = (440 p + 720) \, 2^q.
+\end{equation}
+
+Set $\tau_k = \sum_{i=0}^{k-1} T^{(j_0 + i)}$ ($\tau_0 = 0$). Summing the geometric upper bound in (38) gives $\tau_k \le D \cdot 2^{q(j_0 + k)/r}$ with $D = 1 + C_s 2^{2 q} / (2^{q/r} - 1)$, while for $k \ge 1$ the single term $i = k - 1$ gives $\tau_k \ge T^{(j_0 + k - 1)} \ge 2^{q((j_0 + k - 1)/r - 2)}$. Starting $S_r$ at $\mathrm{st}_{j_0}$, every time $t \in \mathbb{N}$ lies in $[\tau_k, \tau_{k+1})$ for a unique $k \ge 0$, at which the track width $W(t)$ satisfies $2^{q(j_0 + k)} \le W(t) \le 2^{q(j_0 + k + 1)}$. Raising the two-sided time bound on $t$ to the power $r \in (0, 1)$ yields
+
+\begin{equation}
+D^{-r} t^r \le 2^{q(j_0 + k)} \le W(t), \qquad
+W(t) \le 2^{q(j_0 + k + 1)} \le 2^{q(2 + 2 r)} t^r \quad (k \ge 1),
+\end{equation}
+
+and $W(t) \le 2^{q(j_0 + 1)}$ when $k = 0$. Hence $f_r \simeq (t \mapsto W(t))$ (specifically, for $K_0 = \lceil D \rceil + 2^{q(j_0 + 4)} + 2$, both $f_r(t) \le K_0 W(K_0 t)$ and $W(t) \le K_0 f_r(K_0 t)$ hold for all $t \in \mathbb{N}$). Applying Theorem 4.1 gives both $r \in \mathcal{E}_{\mathrm{unit}}$ and $r \in \mathcal{E}_{\mathrm{rad1}}$ (with finite unit weight $K + 1 = 11 + p = \lceil 1/r \rceil + 13$).
+
+\end{proof}
+
+\begin{proof}[Proof of Theorems 1.2 and 1.3]
+We have the immediate implications $\mathcal{E}_{\mathrm{unit}} \subseteq \mathcal{E}_{\mathrm{rev}} \subseteq \mathcal{E}_{\mathrm{cons}}$ and $\mathcal{E}_{\mathrm{rad1}} \subseteq \mathcal{E}_{\mathrm{rev}} \subseteq \mathcal{E}_{\mathrm{cons}}$. For any $r \ge 0$, Theorem 5.1 proves that $r$ is a realizable conservative exponent only if $r \in [0, 1]$ and \leandecl{Is\allowbreak{}Exp\allowbreak{}Space\allowbreak{}Real r}, while Theorem 6.3 proves that every $r \in [0, 1]$ with \leandecl{Is\allowbreak{}Exp\allowbreak{}Space\allowbreak{}Real r} lies in $\mathcal{E}_{\mathrm{unit}} \cap \mathcal{E}_{\mathrm{rad1}}$. This establishes (6) and the characterizations on $[0, \infty)$; for $r < 0$, $0 < n^r < 1$ for all $n \ge 1$ gives $f_r(n) = 1$ for $n \ge 1$ and $f_r(0) = 1$ (since $0^r = 0$), so $f_r \simeq f_0$, and since $0 \in \mathcal{E}_{\mathrm{unit}} \cap \mathcal{E}_{\mathrm{rad1}}$ all four predicates hold for every $r < 0$.
+
+For Theorem 1.3, Proposition 5.3 combined with Theorem 6.3 yields $\mathbb{Q} \cap [0, 1] \subseteq \mathbb{R}_{\mathrm{alg}} \cap [0, 1] \subseteq \mathcal{E}_{\mathrm{unit}} \cap \mathcal{E}_{\mathrm{rad1}}$. The number $1/\sqrt{2} \in [0, 1]$ satisfies $2(1/\sqrt{2})^2 - 1 = 0$ and is irrational because $\sqrt{2}$ is irrational, giving $1/\sqrt{2} \in (\mathcal{E}_{\mathrm{unit}} \cap \mathcal{E}_{\mathrm{rad1}}) \setminus \mathbb{Q}$ and hence $\mathcal{E}_{\mathrm{rev}} \neq \mathbb{Q} \cap [0, 1]$ and $\mathcal{E}_{\mathrm{cons}} \neq \mathbb{Q} \cap [0, 1]$. Proposition 5.4 and Theorem 6.3 give the transcendental element $r_L = \sum_{k=1}^{\infty} 4^{-k!} \in (\mathcal{E}_{\mathrm{unit}} \cap \mathcal{E}_{\mathrm{rad1}} \cap (0, 1)) \setminus \mathbb{R}_{\mathrm{alg}}$. Every EXPSPACE real is tautologically computable (taking $S = c \cdot 2^m$), and Theorem 5.5 combined with Theorem 1.2 supplies $r_{\mathrm{diag}} \in (\mathbb{R}_{\mathrm{comp}} \cap (0, 1)) \setminus \mathcal{E}_{\mathrm{cons}}$, proving that every inclusion in (7) is strict. Finally, note that defining width as $\widetilde W(x) = \sup \{d \in \mathbb{N} : \exists m, n \in \mathbb{Z},\ x_m \neq 0,\ x_n \neq 0,\ d = m - n\}$ coincides identically with (2) (any pair with $m < n$ produces $(m - n)_+ = 0$, already witnessed by the diagonal pair $(m, m)$), so the disproof $\mathcal{E}_{\mathrm{cons}} \neq \mathbb{Q} \cap [0, 1]$ holds verbatim under both formulations.
+
+\end{proof}
+
+\section{Formal Verification in Lean 4}
+
+The entire development is formalized in Lean 4 with Mathlib in \leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean} (8,061 lines, namespace \leandecl{Mathoverflow283819}). All thirty-five public definitions, inductive types, and structures have purely declarative, tactic-free bodies, and all exported theorems compile with zero warnings under the strict Mathlib standard linter set and depend solely on the three standard foundational axioms \leandecl{propext}, \leandecl{Classical.\allowbreak{}choice}, and \leandecl{Quot.\allowbreak{}sound} (with zero unproved obligations, custom axioms, or computational-reflection axioms). All sixty-one public declarations (thirty-five definitions, structures, and inductive types and twenty-six exported theorems) in strictly ascending source-line order are:
+
+{\raggedright
+\begin{itemize}
+\item Core cellular-automaton, conservation, and complexity definitions (35): \leandecl{shift} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L31}), \leandecl{Is\allowbreak{}Cellular\allowbreak{}Automaton} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L34}), \leandecl{Is\allowbreak{}Reversible} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L37}), \leandecl{Has\allowbreak{}Radius} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L40}), \leandecl{Is\allowbreak{}Weight\allowbreak{}Function} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L44}), \leandecl{Is\allowbreak{}Unit\allowbreak{}Weight\allowbreak{}Function} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L47}), \leandecl{total\allowbreak{}Weight} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L50}), \leandecl{Is\allowbreak{}Conservative} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L53}), \leandecl{width} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L56}), \leandecl{growth} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L59}), \leandecl{Asymp\allowbreak{}Equiv} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L62}), \leandecl{power\allowbreak{}Growth} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L65}), \leandecl{Is\allowbreak{}Realizable\allowbreak{}Growth} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L68}), \leandecl{Is\allowbreak{}Reversible\allowbreak{}Realizable\allowbreak{}Growth} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L74}), \leandecl{Is\allowbreak{}Unit\allowbreak{}Weight\allowbreak{}Reversible\allowbreak{}Realizable\allowbreak{}Growth} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L80}), \leandecl{Is\allowbreak{}Radius\allowbreak{}One\allowbreak{}Reversible\allowbreak{}Realizable\allowbreak{}Growth} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L86}), \leandecl{lin\allowbreak{}Log\allowbreak{}Growth} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L92}), \leandecl{Is\allowbreak{}Realizable\allowbreak{}Growth\allowbreak{}With\allowbreak{}Weight} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L95}), \leandecl{Is\allowbreak{}Unit\allowbreak{}Weight\allowbreak{}Reversible\allowbreak{}Realizable\allowbreak{}Growth\allowbreak{}With\allowbreak{}Weight} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L101}), \leandecl{Is\allowbreak{}Realizable\allowbreak{}Exponent} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L107}), \leandecl{Is\allowbreak{}Reversible\allowbreak{}Realizable\allowbreak{}Exponent} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L110}), \leandecl{Is\allowbreak{}Unit\allowbreak{}Weight\allowbreak{}Reversible\allowbreak{}Realizable\allowbreak{}Exponent} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L113}), \leandecl{Is\allowbreak{}Radius\allowbreak{}One\allowbreak{}Reversible\allowbreak{}Realizable\allowbreak{}Exponent} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L116}), \leandecl{Tape\allowbreak{}Move} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L119}), \leandecl{Tape\allowbreak{}Move.\allowbreak{}move\allowbreak{}Head} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L124}), \leandecl{Turing\allowbreak{}Machine} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L129}), \leandecl{TMConfig} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L139}), \leandecl{tm\allowbreak{}Step} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L147}), \leandecl{tm\allowbreak{}Init\allowbreak{}Tape} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L155}), \leandecl{tm\allowbreak{}Init\allowbreak{}Config} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L165}), \leandecl{tm\allowbreak{}Decode\allowbreak{}Prefix} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L170}), \leandecl{Computes\allowbreak{}In\allowbreak{}Space} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L177}), \leandecl{Computes} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L183}), \leandecl{Is\allowbreak{}Exp\allowbreak{}Space\allowbreak{}Real} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L186}), \leandecl{Is\allowbreak{}Computable\allowbreak{}Real} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L190}).
+\item Section 2 (local rules, dichotomy, no polylogarithms, and weight-$2$ theory): \leandecl{is\allowbreak{}Cellular\allowbreak{}Automaton\_\allowbreak{}iff\_\allowbreak{}has\allowbreak{}Radius} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L230}), \leandecl{is\allowbreak{}Reversible\_\allowbreak{}iff\_\allowbreak{}inverse\_\allowbreak{}ca} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L270}), \leandecl{growth\_\allowbreak{}linear\_\allowbreak{}upper\_\allowbreak{}bound} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L391}), \leandecl{growth\_\allowbreak{}eq\_\allowbreak{}zero\_\allowbreak{}of\_\allowbreak{}weight\_\allowbreak{}le\_\allowbreak{}one} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L522}), \leandecl{conservative\_\allowbreak{}growth\_\allowbreak{}dichotomy} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L534}), \leandecl{monotone\_\allowbreak{}realizable\_\allowbreak{}dichotomy} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L572}), \leandecl{not\_\allowbreak{}is\allowbreak{}Realizable\allowbreak{}Growth\_\allowbreak{}polylog} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L621}), \leandecl{weight\_\allowbreak{}exponent\_\allowbreak{}bounds} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L679}), \leandecl{weight\_\allowbreak{}two\_\allowbreak{}dichotomy} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L695}), and \leandecl{weight\_\allowbreak{}two\_\allowbreak{}realizable\allowbreak{}Exponent\_\allowbreak{}iff} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L905}).
+\item Sections 3--5 (Euler-tour reversible space, EXPSPACE necessity, algebraic/Liouville/hierarchy separation, and $n/\log n$ reversible realization): \leandecl{linear\_\allowbreak{}div\_\allowbreak{}log\_\allowbreak{}reversible\allowbreak{}Realizable} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L4756}) and \leandecl{not\_\allowbreak{}power\allowbreak{}Growth\_\allowbreak{}asymp\allowbreak{}Equiv\_\allowbreak{}linear\_\allowbreak{}div\_\allowbreak{}log} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L4892}), together with the internal modules proving Theorem 3.2, Theorem 4.1, Theorem 5.1, Lemma 5.2, Propositions 5.3--5.4, Theorem 5.5, Lemmas 6.1--6.2, and Theorem 6.3.
+\item Section 6 and main resolution theorems (Theorems 1.2, 1.3, and 4.2): \leandecl{sharp\_\allowbreak{}weight\_\allowbreak{}threshold} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L7887}), \leandecl{sharp\_\allowbreak{}weight\_\allowbreak{}threshold\_\allowbreak{}radius\allowbreak{}One} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L7894}), \leandecl{realizable\allowbreak{}Exponent\_\allowbreak{}iff\_\allowbreak{}exp\allowbreak{}Space} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L7908}), \leandecl{reversible\allowbreak{}Realizable\allowbreak{}Exponent\_\allowbreak{}iff\_\allowbreak{}exp\allowbreak{}Space} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L7917}), \leandecl{unit\allowbreak{}Weight\allowbreak{}Reversible\allowbreak{}Realizable\allowbreak{}Exponent\_\allowbreak{}iff\_\allowbreak{}exp\allowbreak{}Space} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L7923}), \leandecl{radius\allowbreak{}One\allowbreak{}Reversible\allowbreak{}Realizable\allowbreak{}Exponent\_\allowbreak{}iff\_\allowbreak{}exp\allowbreak{}Space} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L7928}), \leandecl{realizable\allowbreak{}Exponent\_\allowbreak{}iff\_\allowbreak{}reversible} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L7933}), \leandecl{rational\_\allowbreak{}subset\_\allowbreak{}reversible\allowbreak{}Realizable} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L7974}), \leandecl{algebraic\_\allowbreak{}subset\_\allowbreak{}reversible\allowbreak{}Realizable} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L7988}), \leandecl{inv\_\allowbreak{}sqrt\_\allowbreak{}two\_\allowbreak{}reversible\allowbreak{}Realizable} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L7993}), \leandecl{exists\_\allowbreak{}transcendental\_\allowbreak{}reversible\allowbreak{}Realizable} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L8011}), \leandecl{exists\_\allowbreak{}computable\_\allowbreak{}not\_\allowbreak{}realizable\allowbreak{}Exponent} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L8020}), \leandecl{not\_\allowbreak{}reversible\allowbreak{}Realizable\allowbreak{}Exponent\_\allowbreak{}eq\_\allowbreak{}rational} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L8029}), and \leandecl{mathoverflow\_\allowbreak{}283819} (\leandecl{Mathoverflow\allowbreak{}283819.\allowbreak{}lean\allowbreak\#L8039}).
+\end{itemize}
+}
+
+\begin{thebibliography}{99}
+
+\bibitem{bennett1973}
+C. H. Bennett, \emph{Logical reversibility of computation}, IBM J. Res. Develop. \textbf{17} (1973), no. 6, 525--532.
+\url{https://doi.org/10.1147/rd.176.0525}
+
+\bibitem{boccara1998}
+N. Boccara and H. Fuks, \emph{Cellular automaton rules conserving the number of active sites}, J. Phys. A \textbf{31} (1998), no. 28, 6007--6018.
+\url{https://doi.org/10.1088/0305-4470/31/28/014}
+
+\bibitem{boccara1991}
+N. Boccara, J. Nasser, and M. Roger, \emph{Particlelike structures and their interactions in spatiotemporal patterns generated by one-dimensional deterministic cellular-automaton rules}, Phys. Rev. A \textbf{44} (1991), no. 2, 866--875.
+\url{https://doi.org/10.1103/PhysRevA.44.866}
+
+\bibitem{boykett2017}
+T. Boykett, J. Kari, and V. Salo, \emph{Finite generating sets for reversible gate sets under general conservation laws}, Theoret. Comput. Sci. \textbf{701} (2017), 27--39.
+\url{https://doi.org/10.1016/j.tcs.2016.12.032}
+
+\bibitem{hartmanis1965}
+J. Hartmanis and R. E. Stearns, \emph{On the computational complexity of algorithms}, Trans. Amer. Math. Soc. \textbf{117} (1965), 285--306.
+\url{https://doi.org/10.1090/S0002-9947-1965-0170805-7}
+
+\bibitem{hattori1991}
+T. Hattori and S. Takesue, \emph{Additive conserved quantities in discrete-time lattice dynamical systems}, Phys. D \textbf{49} (1991), no. 3, 295--322.
+\url{https://doi.org/10.1016/0167-2789(91)90150-8}
+
+\bibitem{hedlund1969}
+G. A. Hedlund, \emph{Endomorphisms and automorphisms of the shift dynamical system}, Math. Systems Theory \textbf{3} (1969), no. 4, 320--375.
+\url{https://doi.org/10.1007/BF01691062}
+
+\bibitem{kari2005}
+J. Kari, \emph{Theory of cellular automata: A survey}, Theoret. Comput. Sci. \textbf{334} (2005), no. 1--3, 3--33.
+\url{https://doi.org/10.1016/j.tcs.2004.11.021}
+
+\bibitem{lange2000}
+K.-J. Lange, P. McKenzie, and A. Tapp, \emph{Reversible space equals deterministic space}, J. Comput. System Sci. \textbf{60} (2000), no. 2, 354--367.
+\url{https://doi.org/10.1006/jcss.1999.1672}
+
+\bibitem{morita2017}
+K. Morita, \emph{Theory of Reversible Computing}, Monogr. Theoret. Comput. Sci. EATCS Ser., Springer, Tokyo, 2017.
+\url{https://doi.org/10.1007/978-4-431-56606-9}
+
+\bibitem{toffoli1990}
+T. Toffoli and N. H. Margolus, \emph{Invertible cellular automata: A review}, Phys. D \textbf{45} (1990), no. 1--3, 229--253.
+\url{https://doi.org/10.1016/0167-2789(90)90185-R}
+
+\bibitem{vanname2017}
+Joseph Van Name, \emph{At what rates can creatures in a conservative cellular automata expand?}, MathOverflow question 283819, October 19, 2017.
+\url{https://mathoverflow.net/questions/283819}
+
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,38 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "Mathoverflow283819.isCellularAutomaton_iff_hasRadius",
+    "Mathoverflow283819.isReversible_iff_inverse_ca",
+    "Mathoverflow283819.growth_linear_upper_bound",
+    "Mathoverflow283819.growth_eq_zero_of_weight_le_one",
+    "Mathoverflow283819.conservative_growth_dichotomy",
+    "Mathoverflow283819.monotone_realizable_dichotomy",
+    "Mathoverflow283819.not_isRealizableGrowth_polylog",
+    "Mathoverflow283819.weight_exponent_bounds",
+    "Mathoverflow283819.weight_two_dichotomy",
+    "Mathoverflow283819.weight_two_realizableExponent_iff",
+    "Mathoverflow283819.linear_div_log_reversibleRealizable",
+    "Mathoverflow283819.not_powerGrowth_asympEquiv_linear_div_log",
+    "Mathoverflow283819.sharp_weight_threshold",
+    "Mathoverflow283819.sharp_weight_threshold_radiusOne",
+    "Mathoverflow283819.realizableExponent_iff_expSpace",
+    "Mathoverflow283819.reversibleRealizableExponent_iff_expSpace",
+    "Mathoverflow283819.unitWeightReversibleRealizableExponent_iff_expSpace",
+    "Mathoverflow283819.radiusOneReversibleRealizableExponent_iff_expSpace",
+    "Mathoverflow283819.realizableExponent_iff_reversible",
+    "Mathoverflow283819.rational_subset_reversibleRealizable",
+    "Mathoverflow283819.algebraic_subset_reversibleRealizable",
+    "Mathoverflow283819.inv_sqrt_two_reversibleRealizable",
+    "Mathoverflow283819.exists_transcendental_reversibleRealizable",
+    "Mathoverflow283819.exists_computable_not_realizableExponent",
+    "Mathoverflow283819.not_reversibleRealizableExponent_eq_rational",
+    "Mathoverflow283819.mathoverflow_283819"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "enable_nanoda": true
+}

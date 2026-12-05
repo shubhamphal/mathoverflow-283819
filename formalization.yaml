@@ -1,0 +1,395 @@
+version: v0.4
+project:
+  name: mathoverflow-283819
+  description: 'Self-contained Lean 4 formalization resolving MathOverflow question 283819 (posed
+    by Joseph Van Name, October 19, 2017) on the coarse width-expansion rates G(phi, x)(n) = W(phi^n(x))
+    of finite-weight configurations in one-dimensional conservative and reversible conservative cellular
+    automata. Disproves the claim that the realizable power-law exponents r in [0, 1] with floor(1
+    + n^r) ~ G(phi, x) coincide with Q cap [0, 1] in both the conservative and reversible conservative
+    settings, proving that across all four classes (conservative, reversible conservative, unit-weight
+    reversible conservative, and radius-one reversible conservative) the realizable exponent set in
+    [0, 1] equals the class of deterministic-exponential-space (DSPACE(O(2^m))) reals in [0, 1]: it contains all real algebraic
+    numbers in [0, 1] (including 1 / sqrt 2) and transcendental Liouville exponents (including sum_{k
+    >= 1} 4^{-k!}), while excluding diagonalized computable reals in [0, 1]. Also establishes the
+    sharp total-weight minimum positive exponent 1 / (M - 1) for M >= 3 (including radius-one witnesses),
+    the {0, 1} dichotomy at weight 2, polylogarithmic non-realizability, and reversible weight-5 realization
+    of floor(1 + (n + 2) / log(n + 2)).'
+  authors:
+  - Shubham Milind Phal
+  - Gemini (Google DeepMind)
+  license: Apache-2.0
+  responsible_maintainers:
+  - Shubham Milind Phal
+classification:
+  arxiv:
+  - cs.CC
+  - cs.FL
+  - math.DS
+  msc2020:
+  - 03D15
+  - 37B10
+  - 37B15
+  - 68Q15
+  - 68Q80
+sources:
+- type: original-proof
+  title: Expansion Rates of Finite-Weight Configurations in Conservative and Reversible One-Dimensional
+    Cellular Automata
+  authors:
+  - Shubham Milind Phal
+  - Gemini (Google DeepMind)
+  year: 2026
+  url: https://github.com/shubhamphal/mathoverflow-283819/blob/main/paper/mathoverflow_283819.pdf
+  relationship: other
+  license: Apache-2.0
+  author_endorsement: participated
+- type: other
+  title: At what rates can creatures in a conservative cellular automata expand?
+  authors:
+  - Joseph Van Name
+  year: 2017
+  url: https://mathoverflow.net/questions/283819
+  relationship: background
+  license: CC-BY-SA-4.0
+  author_endorsement: not-contacted
+- type: paper
+  title: Logical reversibility of computation
+  authors:
+  - C. H. Bennett
+  year: 1973
+  url: https://doi.org/10.1147/rd.176.0525
+  relationship: background
+  license: unknown
+  author_endorsement: not-contacted
+- type: paper
+  title: Additive conserved quantities in discrete-time lattice dynamical systems
+  authors:
+  - T. Hattori
+  - S. Takesue
+  year: 1991
+  url: https://doi.org/10.1016/0167-2789(91)90150-8
+  relationship: background
+  license: unknown
+  author_endorsement: not-contacted
+- type: paper
+  title: Endomorphisms and automorphisms of the shift dynamical system
+  authors:
+  - G. A. Hedlund
+  year: 1969
+  url: https://doi.org/10.1007/BF01691062
+  relationship: background
+  license: unknown
+  author_endorsement: not-contacted
+- type: paper
+  title: 'Theory of cellular automata: A survey'
+  authors:
+  - J. Kari
+  year: 2005
+  url: https://doi.org/10.1016/j.tcs.2004.11.021
+  relationship: background
+  license: unknown
+  author_endorsement: not-contacted
+- type: paper
+  title: Reversible space equals deterministic space
+  authors:
+  - K.-J. Lange
+  - P. McKenzie
+  - A. Tapp
+  year: 2000
+  url: https://doi.org/10.1006/jcss.1999.1672
+  relationship: background
+  license: unknown
+  author_endorsement: not-contacted
+- type: book
+  title: Theory of Reversible Computing
+  authors:
+  - K. Morita
+  year: 2017
+  url: https://doi.org/10.1007/978-4-431-56606-9
+  relationship: background
+  license: unknown
+  author_endorsement: not-contacted
+status:
+  completeness: complete
+  scope_summary: All 35 public definitions and 26 exported theorems resolving MathOverflow 283819
+    are proved without sorry.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms:
+  - propext
+  - Classical.choice
+  - Quot.sound
+automation:
+  methods:
+  - method: agent
+    models:
+    - Gemini
+    framework: Google DeepMind multi-agent proving harness
+    tool_setup: Gemini multi-agent system performing proof construction, Lean 4 formalization against
+      Mathlib, kernel and axiom verification, comparator checking, and AMS paper preparation.
+    scope: Proof discovery, Lean 4 formalization, and mathematical exposition.
+review:
+  status: self-assessed
+  reviewers:
+  - Shubham Milind Phal
+  notes: Verified with zero sorry declarations, strict Mathlib standard linter cleanliness, standard
+    Lean axioms only (propext, Classical.choice, Quot.sound), and independent comparator verification
+    of all 26 exported theorems against Challenge.lean.
+dependencies:
+  lean: leanprover/lean4:v4.35.0-rc2
+  mathlib: v4.35.0-rc2
+entrypoints:
+- path: Mathoverflow283819.lean
+  description: Self-contained formalization and complete proofs of all 35 public definitions and 26
+    exported theorems resolving MathOverflow 283819.
+- path: Challenge.lean
+  description: Standalone statement-only challenge module declaring all 35 public definitions and
+    26 theorem targets with sorry placeholders for comparator verification.
+- path: Solution.lean
+  description: Solution wrapper module re-exporting Mathoverflow283819 for comparator verification.
+alignment:
+  fidelity: exact
+  definitions:
+  - lean: Mathoverflow283819.shift
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: Mathoverflow283819.lean:L31. The right shift `tau(x)_n = x_{n - 1}` on bi-infinite configurations
+      `Z -> A`.
+  - lean: Mathoverflow283819.IsCellularAutomaton
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: 'Mathoverflow283819.lean:L34. A one-dimensional cellular automaton on `A^Z`: a continuous
+      self-map commuting with `shift`.'
+  - lean: Mathoverflow283819.IsReversible
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: Mathoverflow283819.lean:L37. A cellular automaton is reversible if it is bijective as a
+      self-map of `A^Z`.
+  - lean: Mathoverflow283819.HasRadius
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: 'Mathoverflow283819.lean:L40. A map `phi : A^Z -> A^Z` has radius `R` if `(phi x)_n` depends
+      only on `x_{n-R..n+R}`.'
+  - lean: Mathoverflow283819.IsWeightFunction
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: 'Mathoverflow283819.lean:L44. Admissible weight on `(A, 0)`: `w 0 = 0` and `w a > 0` for
+      all `a != 0`.'
+  - lean: Mathoverflow283819.IsUnitWeightFunction
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: 'Mathoverflow283819.lean:L47. The strictly number-conserving (unit) weight condition: `w
+      0 = 0` and `w a = 1` for `a != 0`.'
+  - lean: Mathoverflow283819.totalWeight
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: Mathoverflow283819.lean:L50. The total weight `Sigma(x) = sum_{n in Z} w(x_n)` valued in
+      `ENat`.
+  - lean: Mathoverflow283819.IsConservative
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: 'Mathoverflow283819.lean:L53. A map `phi : A^Z -> A^Z` is conservative for `w` if it preserves
+      `totalWeight w` everywhere.'
+  - lean: Mathoverflow283819.width
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: Mathoverflow283819.lean:L56. Spatial width `W(x) = sup {m - n | x_m != 0, x_n != 0}` of
+      a configuration.
+  - lean: Mathoverflow283819.growth
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: Mathoverflow283819.lean:L59. The width-expansion function `G(phi, x)(n) = W(phi^n(x))`.
+  - lean: Mathoverflow283819.AsympEquiv
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: 'Mathoverflow283819.lean:L62. Coarse growth equivalence `f ~ g`: `f(n) <= r * g(r * n)`
+      and `g(n) <= s * f(s * n)`.'
+  - lean: Mathoverflow283819.powerGrowth
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: Mathoverflow283819.lean:L65. The power-law test function `f_r(n) = floor(1 + n^r)`.
+  - lean: Mathoverflow283819.IsRealizableGrowth
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: Mathoverflow283819.lean:L68. Realizability of `f ~ G(phi, x)` by a weight-conservative 1D
+      CA on finite weight.
+  - lean: Mathoverflow283819.IsReversibleRealizableGrowth
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: Mathoverflow283819.lean:L74. Realizability by a reversible weight-conservative 1D cellular
+      automaton.
+  - lean: Mathoverflow283819.IsUnitWeightReversibleRealizableGrowth
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: Mathoverflow283819.lean:L80. Realizability by a reversible strictly number-conserving (`w_a
+      = 1`) 1D cellular automaton.
+  - lean: Mathoverflow283819.IsRadiusOneReversibleRealizableGrowth
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: Mathoverflow283819.lean:L86. Realizability by a reversible radius-1 weight-conservative
+      1D cellular automaton.
+  - lean: Mathoverflow283819.linLogGrowth
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: Mathoverflow283819.lean:L92. The canonical sublinear non-power-law test function `floor(1
+      + (n + 2) / log(n + 2))`.
+  - lean: Mathoverflow283819.IsRealizableGrowthWithWeight
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: Mathoverflow283819.lean:L95. Realizability by a weight-conservative 1D CA on a configuration
+      of exact total weight `M`.
+  - lean: Mathoverflow283819.IsUnitWeightReversibleRealizableGrowthWithWeight
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: Mathoverflow283819.lean:L101. Realizability by a reversible unit-weight 1D CA on a configuration
+      of exact total weight `M`.
+  - lean: Mathoverflow283819.IsRealizableExponent
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: Mathoverflow283819.lean:L107. Realizable power-law exponent `r` for conservative 1D cellular
+      automata.
+  - lean: Mathoverflow283819.IsReversibleRealizableExponent
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: Mathoverflow283819.lean:L110. Realizable power-law exponent `r` for reversible conservative
+      1D cellular automata.
+  - lean: Mathoverflow283819.IsUnitWeightReversibleRealizableExponent
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: Mathoverflow283819.lean:L113. Realizable power-law exponent `r` for reversible unit-weight
+      1D cellular automata.
+  - lean: Mathoverflow283819.IsRadiusOneReversibleRealizableExponent
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: Mathoverflow283819.lean:L116. Realizable power-law exponent `r` for reversible radius-1
+      conservative 1D cellular automata.
+  - lean: Mathoverflow283819.TapeMove
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: Mathoverflow283819.lean:L119. Head movement of a standard single-tape deterministic Turing
+      machine.
+  - lean: Mathoverflow283819.TapeMove.moveHead
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: Mathoverflow283819.lean:L124. Apply a `TapeMove` to a head position on a one-way infinite
+      tape `N` (clamping at `0`).
+  - lean: Mathoverflow283819.TuringMachine
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: Mathoverflow283819.lean:L129. Single-tape deterministic TM (`0` = start, `1` = halt; `0..3`
+      = blank, bits, endmarker).
+  - lean: Mathoverflow283819.TMConfig
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: Mathoverflow283819.lean:L139. Instantaneous configuration of a single-tape deterministic
+      Turing machine `M`.
+  - lean: Mathoverflow283819.tmStep
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: Mathoverflow283819.lean:L147. Single deterministic transition step of `M` (fixing halting
+      configurations with `state = 1`).
+  - lean: Mathoverflow283819.tmInitTape
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: Mathoverflow283819.lean:L155. LSB-first binary input tape for `n` with endmarker `3` at
+      `0` and blanks elsewhere.
+  - lean: Mathoverflow283819.tmInitConfig
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: 'Mathoverflow283819.lean:L165. Initial configuration of `M` on input `n : N`: state `0`,
+      head `0`, tape `tmInitTape M n`.'
+  - lean: Mathoverflow283819.tmDecodePrefix
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: Mathoverflow283819.lean:L170. LSB-first binary decoding of up to `L` tape cells from `pos`
+      over digits `{1, 2}`.
+  - lean: Mathoverflow283819.ComputesInSpace
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: Mathoverflow283819.lean:L177. `M` on input `n` halts within head bound `S` with decoded
+      output `out` in `1..S`.
+  - lean: Mathoverflow283819.Computes
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: Mathoverflow283819.lean:L183. A machine `M` on input `n` computes output `out` (with unbounded
+      finite workspace).
+  - lean: Mathoverflow283819.IsExpSpaceReal
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: 'Mathoverflow283819.lean:L186. `DSPACE(O(2^m))`-computable real: `|q - r * 2^m| <= 1` computed
+      in space `c * 2^m`.'
+  - lean: Mathoverflow283819.IsComputableReal
+    source: paper/mathoverflow_283819.pdf (Section 2)
+    note: 'Mathoverflow283819.lean:L190. Turing-computable real: `M` computes `q : N` with `|q - r
+      * 2^m| <= 1` for every `m`.'
+  statements:
+  - lean: Mathoverflow283819.isCellularAutomaton_iff_hasRadius
+    source: paper/mathoverflow_283819.pdf (Section 7)
+    note: 'Mathoverflow283819.lean:L230. Curtis-Hedlund-Lyndon theorem: `phi` is a 1D CA iff it admits
+      a finite radius `R`.'
+  - lean: Mathoverflow283819.isReversible_iff_inverse_ca
+    source: paper/mathoverflow_283819.pdf (Section 7)
+    note: Mathoverflow283819.lean:L270. A 1D CA over a finite discrete alphabet is reversible iff
+      it has a two-sided CA inverse.
+  - lean: Mathoverflow283819.growth_linear_upper_bound
+    source: paper/mathoverflow_283819.pdf (Section 7)
+    note: 'Mathoverflow283819.lean:L391. Light-cone bound: `G(phi, x)(n) <= W(x) + 2 R n` for finite-weight
+      conservative 1D CAs.'
+  - lean: Mathoverflow283819.growth_eq_zero_of_weight_le_one
+    source: paper/mathoverflow_283819.pdf (Section 7)
+    note: Mathoverflow283819.lean:L522. Growth of any configuration of total weight at most `1` is
+      identically zero.
+  - lean: Mathoverflow283819.conservative_growth_dichotomy
+    source: paper/mathoverflow_283819.pdf (Section 7)
+    note: 'Mathoverflow283819.lean:L534. Weight-`M` dichotomy: `G(phi, x)` is eventually periodic
+      or has sup `>= c * n^{1/(M-1)}`.'
+  - lean: Mathoverflow283819.monotone_realizable_dichotomy
+    source: paper/mathoverflow_283819.pdf (Section 7)
+    note: Mathoverflow283819.lean:L572. Monotone positive weight-`M` growth is either `~ f_0` or in
+      `[c_1 * n^{1/(M-1)}, c_2 * n]`.
+  - lean: Mathoverflow283819.not_isRealizableGrowth_polylog
+    source: paper/mathoverflow_283819.pdf (Section 7)
+    note: Mathoverflow283819.lean:L621. Polylogarithmic growth `floor(1 + log(n + 2)^alpha)` (`alpha
+      > 0`) is never realizable.
+  - lean: Mathoverflow283819.weight_exponent_bounds
+    source: paper/mathoverflow_283819.pdf (Section 7)
+    note: Mathoverflow283819.lean:L679. If `f_r` (`r > 0`) is realizable at total weight `M`, then
+      `M >= 2` and `1/(M-1) <= r <= 1`.
+  - lean: Mathoverflow283819.weight_two_dichotomy
+    source: paper/mathoverflow_283819.pdf (Section 7)
+    note: Mathoverflow283819.lean:L695. At total weight `2`, every trajectory is eventually periodic
+      or grows linearly (`~ f_1`).
+  - lean: Mathoverflow283819.weight_two_realizableExponent_iff
+    source: paper/mathoverflow_283819.pdf (Section 7)
+    note: Mathoverflow283819.lean:L905. For `r >= 0`, `f_r` is realizable at total weight `2` if and
+      only if `r = 0` or `r = 1`.
+  - lean: Mathoverflow283819.linear_div_log_reversibleRealizable
+    source: paper/mathoverflow_283819.pdf (Section 7)
+    note: Mathoverflow283819.lean:L4756. `linLogGrowth` is realized by weight-`5` unit-weight and
+      radius-1 reversible CAs.
+  - lean: Mathoverflow283819.not_powerGrowth_asympEquiv_linear_div_log
+    source: paper/mathoverflow_283819.pdf (Section 7)
+    note: Mathoverflow283819.lean:L4892. `linLogGrowth` is not asymptotically equivalent to any `powerGrowth
+      r`.
+  - lean: Mathoverflow283819.sharp_weight_threshold
+    source: paper/mathoverflow_283819.pdf (Section 7)
+    note: Mathoverflow283819.lean:L7887. Sharp weight-`M` threshold `1 / (M - 1)`, achieved by a unit-weight
+      reversible 1D CA.
+  - lean: Mathoverflow283819.sharp_weight_threshold_radiusOne
+    source: paper/mathoverflow_283819.pdf (Section 7)
+    note: Mathoverflow283819.lean:L7894. The sharp weight-`M` threshold `1 / (M - 1)` is realized
+      by a radius-`1` reversible CA.
+  - lean: Mathoverflow283819.realizableExponent_iff_expSpace
+    source: paper/mathoverflow_283819.pdf (Section 7)
+    note: Mathoverflow283819.lean:L7908. For `r >= 0`, `IsRealizableExponent r` holds iff `r in [0,
+      1]` and `IsExpSpaceReal r`.
+  - lean: Mathoverflow283819.reversibleRealizableExponent_iff_expSpace
+    source: paper/mathoverflow_283819.pdf (Section 7)
+    note: Mathoverflow283819.lean:L7917. Exact `EXPSPACE` characterization of reversible conservative
+      1D CA exponents.
+  - lean: Mathoverflow283819.unitWeightReversibleRealizableExponent_iff_expSpace
+    source: paper/mathoverflow_283819.pdf (Section 7)
+    note: Mathoverflow283819.lean:L7923. Exact `EXPSPACE` characterization of unit-weight reversible
+      1D CA exponents.
+  - lean: Mathoverflow283819.radiusOneReversibleRealizableExponent_iff_expSpace
+    source: paper/mathoverflow_283819.pdf (Section 7)
+    note: Mathoverflow283819.lean:L7928. Exact `EXPSPACE` characterization of radius-`1` reversible
+      conservative 1D CA exponents.
+  - lean: Mathoverflow283819.realizableExponent_iff_reversible
+    source: paper/mathoverflow_283819.pdf (Section 7)
+    note: Mathoverflow283819.lean:L7933. Conservative, reversible, unit-weight reversible, and radius-`1`
+      exponents all coincide.
+  - lean: Mathoverflow283819.rational_subset_reversibleRealizable
+    source: paper/mathoverflow_283819.pdf (Section 7)
+    note: Mathoverflow283819.lean:L7974. Every rational `q in [0, 1]` is both unit-weight and radius-`1`
+      reversibly realizable.
+  - lean: Mathoverflow283819.algebraic_subset_reversibleRealizable
+    source: paper/mathoverflow_283819.pdf (Section 7)
+    note: Mathoverflow283819.lean:L7988. Every algebraic `r in [0, 1]` is both unit-weight and radius-`1`
+      reversibly realizable.
+  - lean: Mathoverflow283819.inv_sqrt_two_reversibleRealizable
+    source: paper/mathoverflow_283819.pdf (Section 7)
+    note: Mathoverflow283819.lean:L7993. The irrational exponent `1 / sqrt 2` is unit-weight and radius-`1`
+      reversibly realizable.
+  - lean: Mathoverflow283819.exists_transcendental_reversibleRealizable
+    source: paper/mathoverflow_283819.pdf (Section 7)
+    note: Mathoverflow283819.lean:L8011. Some transcendental `r in (0, 1)` is unit-weight and radius-`1`
+      reversibly realizable.
+  - lean: Mathoverflow283819.exists_computable_not_realizableExponent
+    source: paper/mathoverflow_283819.pdf (Section 7)
+    note: 'Mathoverflow283819.lean:L8020. Space-hierarchy separation: some computable `r in (0, 1)`
+      is not a realizable exponent.'
+  - lean: Mathoverflow283819.not_reversibleRealizableExponent_eq_rational
+    source: paper/mathoverflow_283819.pdf (Section 7)
+    note: Mathoverflow283819.lean:L8029. Reversible conservative 1D CA exponents in `[0, 1]` do not
+      equal `Q cap [0, 1]`.
+  - lean: Mathoverflow283819.mathoverflow_283819
+    source: paper/mathoverflow_283819.pdf (Section 7)
+    note: 'Mathoverflow283819.lean:L8039. Resolution of MathOverflow 283819: all four exponent sets
+      equal `EXPSPACE cap [0, 1]`.'
